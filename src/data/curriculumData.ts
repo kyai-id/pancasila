@@ -84,14 +84,16 @@ export interface LeaderboardRecord {
   completedAt: string;
 }
 
+const ASSET_BASE = import.meta.env.BASE_URL || './';
+
 export const GENERATED_ASSETS = {
-  heroBackdrop: '/src/assets/images/hero_backdrop_nusantara_1796120577662.jpg',
-  pancasilaEmblem: '/src/assets/images/portal_pancasila_emblem_1796120576378.jpg',
-  aturanEmblem: '/src/assets/images/portal_aturan_emblem_1796120585001.jpg',
-  proyekEmblem: '/src/assets/images/portal_proyek_emblem_1796120583749.jpg',
-  gatePancasila: '/src/assets/images/gate_nusantara_pancasila_1796123545049.jpg',
-  gateAturan: '/src/assets/images/gate_nusantara_aturan_1796123545962.jpg',
-  gateProyek: '/src/assets/images/gate_nusantara_proyek_1796123547606.jpg',
+  heroBackdrop: `${ASSET_BASE}src/assets/images/hero_backdrop_nusantara_1796120577662.jpg`,
+  pancasilaEmblem: `${ASSET_BASE}src/assets/images/portal_pancasila_emblem_1796120576378.jpg`,
+  aturanEmblem: `${ASSET_BASE}src/assets/images/portal_aturan_emblem_1796120585001.jpg`,
+  proyekEmblem: `${ASSET_BASE}src/assets/images/portal_proyek_emblem_1796120583749.jpg`,
+  gatePancasila: `${ASSET_BASE}src/assets/images/gate_nusantara_pancasila_1796123545049.jpg`,
+  gateAturan: `${ASSET_BASE}src/assets/images/gate_nusantara_aturan_1796123545962.jpg`,
+  gateProyek: `${ASSET_BASE}src/assets/images/gate_nusantara_proyek_1796123547606.jpg`,
 };
 
 export const DOORS_DATA: DoorDef[] = [
