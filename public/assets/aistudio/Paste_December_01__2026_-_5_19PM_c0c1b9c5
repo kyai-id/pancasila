@@ -1,0 +1,4180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PIPA HARMONI PANCASILA: Misi SAS PPKn Kelas 4</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js WebGL r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Fredoka & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --font-display: 'Fredoka', system-ui, sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-body);
+      background: radial-gradient(circle at 20% 20%, #fffbeb 0%, #fef3c7 48%, #e0f2fe 100%);
+      color: #0f172a;
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    /* Motif halus Batik Tulis Klampar Pamekasan */
+    .batik-pattern {
+      background-image:
+        radial-gradient(circle at 22px 22px, rgba(217, 119, 6, 0.08) 2px, transparent 2.5px),
+        radial-gradient(circle at 66px 66px, rgba(2, 132, 199, 0.08) 2px, transparent 2.5px),
+        linear-gradient(45deg, rgba(245, 158, 11, 0.035) 25%, transparent 25%, transparent 75%, rgba(245, 158, 11, 0.035) 75%);
+      background-size: 88px 88px;
+    }
+
+    /* Glassmorphism 2.5D Tactile Card */
+    .clay-glass {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 2px solid rgba(255, 255, 255, 0.96);
+      box-shadow:
+        0 16px 36px -10px rgba(15, 23, 42, 0.15),
+        inset 0 -3px 0 rgba(203, 213, 225, 0.65);
+    }
+
+    .clay-btn {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, filter 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18), 0 8px 18px -4px rgba(15, 23, 42, 0.16);
+      cursor: pointer;
+    }
+    .clay-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.04);
+    }
+    .clay-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.2);
+    }
+    .clay-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+
+    /* Canvas Layering Fullscreen */
+    #threeCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    #drawCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 12;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #nodeOverlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.75; }
+      50% { transform: translate(-50%, -50%) scale(1.16); opacity: 0.25; }
+    }
+    .node-pulse {
+      animation: pulseRing 2.2s ease-in-out infinite;
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+      20% { transform: translate(-50%, -50%) translateX(-7px); }
+      40% { transform: translate(-50%, -50%) translateX(7px); }
+      60% { transform: translate(-50%, -50%) translateX(-5px); }
+      80% { transform: translate(-50%, -50%) translateX(5px); }
+    }
+    .shake-node {
+      animation: shakeError 0.45s ease-in-out;
+    }
+
+    .modal-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .modal-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white;
+      }
+    }
+  </style>
+</head>
+<body class="batik-pattern">
+
+  <!-- ========================================================= -->
+  <!-- LAYER 3D WEBGL, 2D FREEHAND DRAW CANVAS & NODE MARKERS    -->
+  <!-- ========================================================= -->
+  <canvas id="threeCanvas"></canvas>
+  <canvas id="drawCanvas" class="hidden"></canvas>
+  <div id="nodeOverlay" class="hidden"></div>
+
+  <!-- ========================================================= -->
+  <!-- FLOATING TOP-RIGHT UTILITY ICON BAR (ALWAYS INTERACTIVE)  -->
+  <!-- ========================================================= -->
+  <header class="fixed top-3 right-3 z-50 flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+    <!-- Audio Mute/Unmute -->
+    <button type="button" onclick="audioEngine.toggleMute()" title="Suara & Musik"
+      class="clay-btn w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/95 border-2 border-slate-200 flex items-center justify-center text-slate-700">
+      <svg id="iconAudioOn" class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+      </svg>
+      <svg id="iconAudioOff" class="hidden w-5 h-5 text-rose-500" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+      </svg>
+    </button>
+
+    <!-- Fullscreen Toggle -->
+    <button type="button" onclick="toggleFullscreen()" title="Layar Penuh"
+      class="clay-btn w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/95 border-2 border-slate-200 flex items-center justify-center text-slate-700">
+      <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>
+      </svg>
+    </button>
+
+    <!-- Ikon Piala (Leaderboard) -->
+    <button type="button" onclick="openLeaderboard()" title="Papan Peringkat"
+      class="clay-btn w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-400 border-2 border-amber-500 flex items-center justify-center text-white">
+      <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M6 2h12v3h3a1 1 0 011 1v2a5 5 0 01-4.34 4.95A6.01 6.01 0 0113 15.92V19h4v2H7v-2h4v-3.08a6.01 6.01 0 01-4.66-2.97A5 5 0 012 8V6a1 1 0 011-1h3V2zm0 5H4v1a3 3 0 002.18 2.88A6.04 6.04 0 016 9V7zm12 0v2c0 .65-.1 1.28-.28 1.88A3 3 0 0020 8V7h-2z"/>
+      </svg>
+    </button>
+
+    <!-- Ikon Informasi (Profil Pengembang) -->
+    <button type="button" onclick="openDeveloperInfo()" title="Profil Pengembang"
+      class="clay-btn w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-sky-500 border-2 border-sky-600 flex items-center justify-center text-white">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path stroke-linecap="round" d="M12 11v5M12 8h.01"/>
+      </svg>
+    </button>
+
+    <!-- Ikon Gerigi/Gembok (Dashboard Guru) -->
+    <button type="button" onclick="openTeacherAuth()" title="Dashboard Guru"
+      class="clay-btn w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-800 border-2 border-slate-900 flex items-center justify-center text-amber-300">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="10" rx="2"/>
+        <path stroke-linecap="round" d="M8 11V7a4 4 0 018 0v4"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- SCREEN 1: HALAMAN LOGIN (LOGO 3D PINTU GERBANG PANCASILA) -->
+  <!-- ========================================================= -->
+  <main id="screenLogin" class="fixed inset-0 z-20 flex flex-col items-center justify-between p-4 sm:p-6 overflow-y-auto">
+    <!-- Siluet Monumen Arek Lancor Pamekasan Dekoratif di Latar -->
+    <svg class="fixed bottom-0 left-1/2 -translate-x-1/2 w-[520px] max-w-[95vw] opacity-15 pointer-events-none z-0" viewBox="0 0 400 220" fill="none">
+      <path d="M165 220L188 30L200 10L212 30L235 220H165Z" fill="#d97706"/>
+      <path d="M130 220L158 65L168 55L176 220H130Z" fill="#b45309"/>
+      <path d="M270 220L242 65L232 55L224 220H270Z" fill="#b45309"/>
+      <path d="M95 220L125 105L135 98L142 220H95Z" fill="#92400e"/>
+      <path d="M305 220L275 105L265 98L258 220H305Z" fill="#92400e"/>
+      <rect x="60" y="205" width="280" height="15" rx="6" fill="#78350f"/>
+    </svg>
+
+    <div class="h-6"></div>
+
+    <!-- Kartu Login Utama -->
+    <section class="clay-glass relative z-10 w-full max-w-md rounded-3xl p-6 sm:p-7 text-center my-auto">
+      <!-- Anchor untuk Logo 3D Pintu Gerbang Pancasila (dirender oleh Three.js) -->
+      <div id="loginLogoAnchor" class="w-full h-24 sm:h-28 mx-auto mb-1 flex items-center justify-center"></div>
+
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-extrabold tracking-wide uppercase mb-2">
+        <span>🛡️ Evaluasi SAS PPKn Kelas 4</span>
+        <span>•</span>
+        <span>Pamekasan</span>
+      </div>
+
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 leading-tight mb-1.5">
+        PIPA HARMONI <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500">PANCASILA</span>
+      </h1>
+      <p class="text-slate-600 text-xs sm:text-sm mb-4 leading-relaxed">
+        Ketuk objek 3D kecil untuk membaca maknanya, lalu goreskan garis penghubung tanpa memotong jalur lain!
+      </p>
+
+      <!-- Input Nama Kamu -->
+      <div class="text-left mb-3.5">
+        <label for="inputStudentName" class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1">
+          Nama Lengkap Kamu
+        </label>
+        <input id="inputStudentName" type="text" maxlength="28" placeholder="Ketik nama panggilan atau lengkap Kamu..."
+          onkeydown="if(event.key==='Enter') startMission()"
+          class="w-full px-4 py-3 rounded-2xl bg-white border-2 border-slate-200 focus:border-amber-500 focus:outline-none text-slate-900 font-bold text-sm sm:text-base shadow-inner transition" />
+      </div>
+
+      <!-- Pilihan Kelas (4A, 4B, 4C) -->
+      <div class="text-left mb-5">
+        <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+          Pilih Kelas Kamu
+        </label>
+        <div class="grid grid-cols-3 gap-3" id="classSelector">
+          <button type="button" data-class="4A" onclick="selectClass('4A')"
+            class="class-btn clay-btn py-2.5 rounded-2xl font-display font-bold text-lg bg-white border-2 border-slate-200 text-slate-700">
+            4A
+          </button>
+          <button type="button" data-class="4B" onclick="selectClass('4B')"
+            class="class-btn clay-btn py-2.5 rounded-2xl font-display font-bold text-lg bg-white border-2 border-slate-200 text-slate-700">
+            4B
+          </button>
+          <button type="button" data-class="4C" onclick="selectClass('4C')"
+            class="class-btn clay-btn py-2.5 rounded-2xl font-display font-bold text-lg bg-white border-2 border-slate-200 text-slate-700">
+            4C
+          </button>
+        </div>
+      </div>
+
+      <!-- Pesan Validasi Inline -->
+      <div id="loginError" class="hidden mb-3.5 px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-bold"></div>
+
+      <!-- Tombol Mulai Misi -->
+      <button type="button" onclick="startMission()"
+        class="clay-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 text-white font-display font-bold text-lg sm:text-xl tracking-wide flex items-center justify-center gap-2.5">
+        <span>🚪 MASUK GERBANG MISI</span>
+      </button>
+    </section>
+
+    <!-- Footer Wajib -->
+    <footer class="relative z-10 text-center py-2 text-xs font-bold text-slate-600/90">
+      studihome.id @ copyright
+    </footer>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- SCREEN 2: HALAMAN 3 PINTU MATERI & PROYEK (3D WEBGL)      -->
+  <!-- ========================================================= -->
+  <section id="screenMap" class="hidden fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 overflow-y-auto">
+    <!-- Top Info Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pr-44 sm:pr-56">
+      <div class="clay-glass px-4 py-2 rounded-2xl flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white font-display font-bold flex items-center justify-center shadow">
+          ⭐
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-slate-500">Pejuang Harmoni</div>
+          <div id="mapPlayerLabel" class="text-xs sm:text-sm font-extrabold text-slate-900">Kamu (4A)</div>
+        </div>
+      </div>
+
+      <div class="clay-glass px-4 py-2 rounded-2xl flex items-center gap-3">
+        <span class="text-[11px] font-extrabold text-slate-500 uppercase">Total Skor</span>
+        <span id="mapTotalScore" class="font-display text-lg sm:text-xl font-bold text-emerald-600">0</span>
+      </div>
+    </div>
+
+    <!-- Kontainer Utama Halaman 3 Pintu (Bersih: Hanya Teks Judul Materi Tanpa Kata "Bab") -->
+    <div id="doorsHubView" class="w-full max-w-5xl mx-auto my-auto py-2 flex flex-col items-center">
+      <div class="text-center mb-2">
+        <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+          Gerbang Misi Harmoni Pamekasan
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
+          Mulai dari pintu pertama untuk membuka kunci pintu berikutnya secara berurutan!
+        </p>
+      </div>
+
+      <!-- Toast Notifikasi Kunci Pintu -->
+      <div id="doorLockToast" class="hidden mb-2 px-4 py-2 rounded-2xl bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold shadow"></div>
+
+      <!-- Grid 3 Pintu 3D Portal -->
+      <div id="threeDoorsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 w-full mt-2">
+        <!-- Diisi dinamis oleh JS -->
+      </div>
+
+      <!-- Banner Sertifikat jika seluruh misi & proyek selesai -->
+      <div id="mapCertificateBanner" class="hidden mt-5 text-center">
+        <button type="button" onclick="openCertificateScreen()"
+          class="clay-btn px-7 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-500 text-white font-display font-bold text-base sm:text-lg inline-flex items-center gap-2.5">
+          <span>🏆 LIHAT &amp; UNDUH SERTIFIKAT APRESIASI KAMU</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Sub-Tampilan: Daftar Layout di dalam Pintu 1 (6 Layout) atau Pintu 2 (9 Layout) -->
+    <div id="doorLayoutsView" class="hidden w-full max-w-5xl mx-auto my-auto py-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <button type="button" onclick="backToDoorsHub()"
+          class="clay-btn px-4 py-2.5 rounded-2xl bg-white border-2 border-slate-200 text-slate-800 font-display font-bold text-xs sm:text-sm flex items-center gap-2">
+          <span>⬅️ Kembali ke Gerbang Pintu</span>
+        </button>
+        <div class="text-center flex-1">
+          <h3 id="doorDetailTitle" class="font-display text-xl sm:text-2xl font-bold text-slate-900">PANCASILA</h3>
+          <p id="doorDetailSubtitle" class="text-xs text-slate-600 font-semibold">Selesaikan seluruh tantangan dari mudah hingga menantang!</p>
+        </div>
+        <div class="w-28 hidden sm:block"></div>
+      </div>
+
+      <div id="layoutCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3 max-h-[64vh] overflow-y-auto modal-scroll p-1">
+        <!-- Diisi 6 kartu layout (Pintu 1) atau 9 kartu layout (Pintu 2) -->
+      </div>
+    </div>
+
+    <!-- Sub-Tampilan: Pintu 3 "PROYEK" (Video Komitmen 30-60 Detik + Auto-Kompresi) -->
+    <div id="doorProjectView" class="hidden w-full max-w-2xl mx-auto my-auto py-2">
+      <div class="clay-glass rounded-3xl p-5 sm:p-7">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <button type="button" onclick="backToDoorsHub()"
+            class="clay-btn px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5">
+            <span>⬅️ Gerbang Pintu</span>
+          </button>
+          <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold uppercase">
+            🎬 Misi Akhir Proyek
+          </span>
+        </div>
+
+        <h3 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 text-center mb-1">
+          PROYEK: VIDEO KOMITMEN HARMONI
+        </h3>
+        <p class="text-center text-xs sm:text-sm text-slate-600 font-medium mb-4">
+          Tunjukkan tekad nyata Kamu menerapkan Pancasila, aturan, serta hak &amp; kewajiban!
+        </p>
+
+        <!-- Instruksi Singkat, Padat, dan Jelas -->
+        <div class="bg-amber-50/90 border-2 border-amber-200 rounded-2xl p-4 mb-4 space-y-2 text-xs sm:text-sm text-slate-800">
+          <div class="font-extrabold text-amber-900 uppercase tracking-wide text-xs mb-1">
+            📋 Instruksi Pembuatan Video (Durasi 30 Detik – 1 Menit):
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="font-display font-bold text-amber-600">1.</span>
+            <span>Rekam video berdurasi <b>30 detik hingga 1 menit (30–60 detik)</b> di tempat terang dengan suara jelas.</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="font-display font-bold text-amber-600">2.</span>
+            <span>Ucapkan salam, sebutkan <b>Nama &amp; Kelas Kamu</b>, lalu nyatakan <b>3 komitmen nyata</b> mengamalkan Pancasila, mematuhi aturan sekolah/rumah, dan menjaga keseimbangan hak &amp; kewajiban.</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="font-display font-bold text-amber-600">3.</span>
+            <span>Klik tombol <b>Unggah Video Komitmen</b> di bawah. Sistem otomatis mengompres ukuran video agar hemat ruang tanpa merusak kejernihan gambar!</span>
+          </div>
+        </div>
+
+        <!-- Input File Tersembunyi & Tombol Unggah -->
+        <input id="inputProjectVideo" type="file" accept="video/*" class="hidden" onchange="handleVideoUpload(event)" />
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
+          <button type="button" id="btnUploadProject" onclick="document.getElementById('inputProjectVideo').click()"
+            class="clay-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 text-white font-display font-bold text-base flex items-center justify-center gap-2">
+            <span>📹 Pilih &amp; Unggah Video Komitmen</span>
+          </button>
+        </div>
+
+        <!-- Bar Progres Auto-Kompresi -->
+        <div id="compressionProgressBox" class="hidden mb-4 p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+          <div class="flex items-center justify-between text-xs font-extrabold text-sky-900 mb-1.5">
+            <span id="compressionStatusLabel">⚙️ Mengoptimalkan &amp; mengompres video...</span>
+            <span id="compressionPercent">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-sky-200 rounded-full overflow-hidden">
+            <div id="compressionBarFill" class="h-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Pratinjau Video Terkompresi & Status Berhasil -->
+        <div id="projectPreviewBox" class="hidden rounded-2xl border-2 border-emerald-400 bg-emerald-50/70 p-3.5 text-center">
+          <div class="text-xs font-extrabold text-emerald-800 mb-2" id="projectCompressionSummary">
+            ✅ Video Komitmen Berhasil Dikompres &amp; Tersimpan ke Dashboard Guru!
+          </div>
+          <video id="studentVideoPreview" controls playsinline class="w-full max-h-48 rounded-xl bg-black mx-auto mb-3 shadow"></video>
+          <button type="button" onclick="openCertificateScreen()"
+            class="clay-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-base">
+            🏆 Lanjut Klaim Sertifikat Apresiasi Kamu
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="text-center py-1 text-xs font-bold text-slate-600/90">
+      studihome.id @ copyright
+    </footer>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SCREEN 3: FULLSCREEN GAMEPLAY HUD (PAPAN LUAS & NYAMAN)   -->
+  <!-- ========================================================= -->
+  <section id="screenGame" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between">
+    <!-- Top Compact Floating HUD -->
+    <div class="p-3 pr-44 sm:pr-60 flex flex-wrap items-center gap-2 pointer-events-auto">
+      <button type="button" onclick="backToCurrentDoorLayouts()"
+        class="clay-btn px-3.5 py-2 rounded-2xl bg-white/95 border-2 border-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+        <span>🚪 Daftar Layout</span>
+      </button>
+
+      <div class="clay-glass px-3.5 py-1.5 rounded-2xl flex items-center gap-2">
+        <span id="hudStageBadge" class="px-2.5 py-0.5 rounded-lg bg-amber-500 text-white font-display font-bold text-xs">
+          Layout 1
+        </span>
+        <span id="hudDifficultyBadge" class="text-xs font-extrabold text-slate-700">
+          Mudah • 2 Pasang
+        </span>
+      </div>
+
+      <div class="clay-glass px-3.5 py-1.5 rounded-2xl flex items-center gap-2">
+        <span class="text-xs font-bold text-slate-500">Terhubung:</span>
+        <span id="hudProgressCount" class="font-display font-bold text-sm text-emerald-600">0/2</span>
+      </div>
+
+      <div class="clay-glass px-3.5 py-1.5 rounded-2xl flex items-center gap-2">
+        <span class="text-xs font-bold text-slate-500">Skor:</span>
+        <span id="hudScore" class="font-display font-bold text-sm text-sky-600">0</span>
+      </div>
+    </div>
+
+    <!-- Kartu Popover Inspeksi Objek (Muncul saat objek 3D kecil diketuk/disentuh) -->
+    <div class="px-4 flex flex-col items-center gap-2">
+      <div id="objectInspectorCard"
+        class="hidden pointer-events-auto clay-glass px-4 py-3 rounded-2xl border-2 border-amber-400 bg-white/95 max-w-md w-full shadow-xl transition-all duration-200">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-2">
+            <span id="inspectorIcon" class="text-xl">⭐</span>
+            <span id="inspectorRoleBadge" class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">
+              Objek Konsep
+            </span>
+            <span id="inspectorTitle" class="font-display font-bold text-sm text-slate-900">Judul Objek</span>
+          </div>
+          <button type="button" onclick="hideObjectInspector()" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">✕</button>
+        </div>
+        <p id="inspectorBody" class="text-xs sm:text-sm font-semibold text-slate-700 leading-snug">
+          Keterangan lengkap objek akan muncul di sini saat Kamu mengetuk objek 3D.
+        </p>
+      </div>
+
+      <!-- Banner Status Singkat -->
+      <div id="gameFeedbackToast"
+        class="clay-glass px-4 py-1.5 rounded-2xl text-[11px] sm:text-xs font-bold text-slate-800 text-center max-w-lg transition-all duration-200 shadow">
+        Ketuk objek 3D kecil untuk membaca keterangannya, lalu tarik garis penghubung tanpa memotong jalur lain!
+      </div>
+    </div>
+
+    <!-- Bottom Compact Action Controls -->
+    <div class="p-3 flex items-center justify-between gap-2 pointer-events-auto">
+      <div class="text-[11px] font-bold text-slate-600/80 hidden sm:block">
+        studihome.id @ copyright
+      </div>
+
+      <div class="flex items-center gap-2 mx-auto sm:mx-0">
+        <button type="button" onclick="undoLastLine()"
+          class="clay-btn px-3.5 py-2 rounded-2xl bg-white/95 border-2 border-amber-200 text-amber-700 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+          <span>↩️ Hapus 1 Garis</span>
+        </button>
+
+        <button type="button" onclick="resetCurrentBoard()"
+          class="clay-btn px-3.5 py-2 rounded-2xl bg-white/95 border-2 border-rose-200 text-rose-700 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+          <span>🔄 Ulangi Papan</span>
+        </button>
+
+        <button type="button" id="btnHint" onclick="useHint()"
+          class="clay-btn px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+          <span>💡 Bantuan (<span id="hintCount">2</span>)</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SCREEN 4: SERTIFIKAT APRESIASI RESMI (TANPA NAMA GURU)    -->
+  <!-- ========================================================= -->
+  <section id="screenCertificate" class="hidden fixed inset-0 z-30 flex flex-col items-center justify-between p-4 sm:p-6 overflow-y-auto bg-amber-50/90 backdrop-blur-md">
+    <div class="h-8"></div>
+
+    <div class="w-full max-w-3xl mx-auto my-auto flex flex-col items-center gap-4">
+      <div class="clay-glass p-2.5 sm:p-4 rounded-3xl w-full shadow-2xl">
+        <canvas id="certificateCanvas" width="1200" height="820" class="w-full h-auto rounded-2xl block"></canvas>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button type="button" onclick="downloadCertificatePNG()"
+          class="clay-btn px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2">
+          <span>📥 Unduh Sertifikat (PNG)</span>
+        </button>
+
+        <button type="button" onclick="printCertificate()"
+          class="clay-btn px-5 py-3 rounded-2xl bg-sky-600 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2">
+          <span>🖨️ Cetak Sertifikat</span>
+        </button>
+
+        <button type="button" onclick="closeCertificateScreen()"
+          class="clay-btn px-5 py-3 rounded-2xl bg-white border-2 border-slate-200 text-slate-800 font-display font-bold text-sm sm:text-base">
+          <span>🚪 Kembali ke Gerbang</span>
+        </button>
+
+        <button type="button" onclick="playAgainFromStart()"
+          class="clay-btn px-5 py-3 rounded-2xl bg-amber-500 text-white font-display font-bold text-sm sm:text-base">
+          <span>🔄 Main Lagi</span>
+        </button>
+      </div>
+    </div>
+
+    <footer class="text-center py-2 text-xs font-bold text-slate-600/90">
+      studihome.id @ copyright
+    </footer>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: KATUP UJI PEMAHAMAN SAS (VALVE CHALLENGE)        -->
+  <!-- ========================================================= -->
+  <div id="modalValve" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="clay-glass w-full max-w-xl rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto modal-scroll">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span id="valveLevelTag" class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-extrabold uppercase">
+          Katup Uji Pemahaman SAS
+        </span>
+        <span class="text-xs font-extrabold text-emerald-600">🔓 Semua Pipa Terhubung!</span>
+      </div>
+
+      <h3 class="font-display text-lg sm:text-xl font-bold text-slate-900 mb-2">
+        Buka Katup Energi Harmoni
+      </h3>
+      <p id="valveQuestionText" class="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 border border-slate-200 rounded-2xl p-3.5 mb-4 leading-relaxed">
+        Pertanyaan studi kasus akan tampil di sini.
+      </p>
+
+      <div id="valveOptionsContainer" class="space-y-2.5 mb-4">
+        <!-- Opsi A-D diisi dinamis -->
+      </div>
+
+      <div id="valveFeedbackBox" class="hidden"></div>
+
+      <button id="btnConfirmNextStage" type="button" onclick="confirmAdvanceStage()"
+        class="hidden clay-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-base">
+        Lanjut ke Layout Berikutnya ➡️
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: LEADERBOARD REAL-TIME                            -->
+  <!-- ========================================================= -->
+  <div id="modalLeaderboard" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="clay-glass w-full max-w-lg rounded-3xl p-5 sm:p-6 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🏆</span>
+          <div>
+            <h3 class="font-display text-lg sm:text-xl font-bold text-slate-900">Papan Peringkat Harmoni</h3>
+            <p class="text-xs font-semibold text-slate-500">Klasemen Real-Time Pejuang SAS PPKn Kelas 4</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('modalLeaderboard')" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-slate-300 font-bold text-slate-700">✕</button>
+      </div>
+
+      <div class="overflow-y-auto modal-scroll my-3 flex-1 bg-white rounded-2xl border border-slate-200">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="bg-slate-100 sticky top-0">
+            <tr class="text-[11px] font-extrabold uppercase text-slate-600">
+              <th class="py-2.5 px-2.5">#</th>
+              <th class="py-2.5 px-2.5">Nama</th>
+              <th class="py-2.5 px-2.5">Kelas</th>
+              <th class="py-2.5 px-2.5 text-right">Skor</th>
+              <th class="py-2.5 px-2.5 text-right">Akurasi</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <button type="button" onclick="closeModal('modalLeaderboard')"
+        class="clay-btn w-full py-2.5 rounded-2xl bg-slate-900 text-white font-display font-bold text-sm">
+        Tutup Papan Peringkat
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: PROFIL PENGEMBANG                                -->
+  <!-- ========================================================= -->
+  <div id="modalDeveloper" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="clay-glass w-full max-w-md rounded-3xl p-6 text-center">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-xs font-extrabold uppercase text-sky-700">Profil Pengembang</span>
+        <button type="button" onclick="closeModal('modalDeveloper')" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-slate-300 font-bold text-slate-700">✕</button>
+      </div>
+
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-3xl flex items-center justify-center shadow-lg">
+        👨‍🏫
+      </div>
+
+      <h3 class="font-display text-xl font-bold text-slate-900">Andika Faris, M.Pd., Gr.</h3>
+      <p class="text-xs font-extrabold text-amber-700 mt-0.5 mb-4">Kabupaten Pamekasan, Jawa Timur</p>
+
+      <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 text-xs sm:text-sm font-semibold text-slate-700 italic leading-relaxed mb-4">
+        "Belajar PPKn itu kayak menyambung pipa air di Gladak Anyar: kalau alirannya lurus dan jujur, hati adem, nilai SAS pun mengalir deras tanpa mampet!"
+      </div>
+
+      <button type="button" onclick="closeModal('modalDeveloper')"
+        class="clay-btn w-full py-2.5 rounded-2xl bg-sky-600 text-white font-display font-bold text-sm">
+        Siap Belajar &amp; Bermain! 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 4: PASSWORD & DASHBOARD GURU (NILAI, KARYA, JURNAL) -->
+  <!-- ========================================================= -->
+  <div id="modalTeacherAuth" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="clay-glass w-full max-w-sm rounded-3xl p-6 text-center">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-xs font-extrabold uppercase text-slate-500">Akses Panel Guru</span>
+        <button type="button" onclick="closeModal('modalTeacherAuth')" class="w-8 h-8 rounded-xl bg-slate-200 font-bold text-slate-700">✕</button>
+      </div>
+      <div class="text-3xl mb-2">🔐</div>
+      <h3 class="font-display text-xl font-bold text-slate-900 mb-1">Masukkan Sandi Guru</h3>
+      <p class="text-xs text-slate-500 mb-4">Masukkan kode akses (1111 atau 5555) untuk membuka Nilai, Karya Murid &amp; Jurnal Refleksi.</p>
+
+      <input id="inputTeacherPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••"
+        onkeydown="if(event.key==='Enter') verifyTeacherPin()"
+        class="w-full text-center tracking-[0.5em] font-display text-2xl py-3 rounded-2xl bg-white border-2 border-slate-300 focus:border-amber-500 focus:outline-none mb-3" />
+      <div id="teacherPinError" class="hidden text-xs font-bold text-rose-600 mb-3">Sandi salah! Gunakan 1111 atau 5555.</div>
+      <button type="button" onclick="verifyTeacherPin()"
+        class="clay-btn w-full py-3 rounded-2xl bg-slate-900 text-amber-300 font-display font-bold text-base">
+        Buka Dashboard Guru
+      </button>
+    </div>
+  </div>
+
+  <div id="modalTeacherDashboard" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="printArea" class="clay-glass w-full max-w-5xl rounded-3xl p-5 sm:p-6 max-h-[92vh] flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+        <div>
+          <h3 class="font-display text-xl sm:text-2xl font-bold text-slate-900">📊 Dashboard Guru: Nilai, Karya &amp; Jurnal Refleksi</h3>
+          <p class="text-xs font-semibold text-slate-600">Pendidikan Pancasila (PPKn) Kelas 4 • Pintu 1 (6 Layout) + Pintu 2 (9 Layout) + Proyek Video • KKTP ≥ 75</p>
+        </div>
+        <button type="button" onclick="closeModal('modalTeacherDashboard')" class="w-9 h-9 rounded-xl bg-slate-200 hover:bg-slate-300 font-bold text-slate-700">✕</button>
+      </div>
+
+      <!-- Navigasi 3 Tab Dashboard Guru -->
+      <div class="flex flex-wrap items-center justify-between gap-2 my-3">
+        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
+          <button type="button" id="tabBtnNilai" onclick="switchTeacherTab('nilai')"
+            class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-amber-300 transition">
+            📋 Nilai Hasil Murid
+          </button>
+          <button type="button" id="tabBtnKarya" onclick="switchTeacherTab('karya')"
+            class="px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-white transition">
+            🎬 Karya Video Murid
+          </button>
+          <button type="button" id="tabBtnJurnal" onclick="switchTeacherTab('jurnal')"
+            class="px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-white transition">
+            📖 Jurnal Refleksi Otomatis
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="downloadTeacherCSV()"
+            class="clay-btn px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1.5">
+            <span>📥 Unduh Rekap &amp; Jurnal (CSV)</span>
+          </button>
+          <button type="button" onclick="window.print()"
+            class="clay-btn px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold flex items-center gap-1.5">
+            <span>🖨️ Cetak</span>
+          </button>
+          <button type="button" onclick="askResetLeaderboard()"
+            class="clay-btn px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold flex items-center gap-1.5">
+            <span>🗑️ Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Konfirmasi Reset Inline -->
+      <div id="resetConfirmBar" class="hidden mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-300 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-bold text-rose-800">Yakin ingin menghapus seluruh data nilai, karya video, dan mengembalikan data awal?</span>
+        <div class="flex gap-2">
+          <button type="button" onclick="confirmResetLeaderboard()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-extrabold">Ya, Reset Semua</button>
+          <button type="button" onclick="document.getElementById('resetConfirmBar').classList.add('hidden')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: TABEL NILAI HASIL MURID -->
+      <div id="teacherTabNilai" class="overflow-auto modal-scroll flex-1 border border-slate-200 rounded-2xl bg-white">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="bg-slate-100 sticky top-0">
+            <tr class="text-slate-700 font-extrabold uppercase text-[11px]">
+              <th class="py-2.5 px-3">No</th>
+              <th class="py-2.5 px-3">Nama Murid</th>
+              <th class="py-2.5 px-3">Kelas</th>
+              <th class="py-2.5 px-3">Pintu 1 (6)</th>
+              <th class="py-2.5 px-3">Pintu 2 (9)</th>
+              <th class="py-2.5 px-3">Proyek Video</th>
+              <th class="py-2.5 px-3">Skor</th>
+              <th class="py-2.5 px-3">Nilai (0-100)</th>
+              <th class="py-2.5 px-3">Status KKTP</th>
+            </tr>
+          </thead>
+          <tbody id="teacherTableBody" class="divide-y divide-slate-100 font-medium text-slate-800">
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TAB 2: GALERI KARYA VIDEO KOMITMEN MURID -->
+      <div id="teacherTabKarya" class="hidden overflow-auto modal-scroll flex-1 border border-slate-200 rounded-2xl bg-slate-50/70 p-4">
+        <div id="teacherVideosGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Diisi dinamis dari IndexedDB -->
+        </div>
+      </div>
+
+      <!-- TAB 3: JURNAL REFLEKSI PEMBELAJARAN OTOMATIS -->
+      <div id="teacherTabJurnal" class="hidden overflow-auto modal-scroll flex-1 border border-slate-200 rounded-2xl bg-white p-4 sm:p-5">
+        <div id="teacherAutoJournalContainer" class="space-y-4">
+          <!-- Diisi otomatis sesuai hasil capaian murid -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT ENGINE: AUDIO + 15 LAYOUT + 3D PORTAL + VIDEO  -->
+  <!-- ========================================================= -->
+  <script>
+    /**
+     * 1. WEB AUDIO API PROCEDURAL SYNTHESIZER (ANTI ERROR 404)
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmInterval = null;
+        this.bgmStep = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.init();
+        this.muted = !this.muted;
+        document.getElementById('iconAudioOn').classList.toggle('hidden', this.muted);
+        document.getElementById('iconAudioOff').classList.toggle('hidden', !this.muted);
+        if (this.muted) {
+          this.stopBgm();
+        } else {
+          this.startBgm();
+          this.playTone(587.33, 'sine', 0.12, 0.1);
+        }
+      }
+
+      playTone(freq, type = 'sine', duration = 0.18, gainVal = 0.14, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
+      }
+
+      playDrawTick(stepCount) {
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+        const freq = scale[stepCount % scale.length];
+        this.playTone(freq, 'sine', 0.09, 0.05);
+      }
+
+      playBlocked() {
+        this.playTone(170, 'triangle', 0.11, 0.12);
+      }
+
+      playTapInspect() {
+        this.playTone(783.99, 'sine', 0.11, 0.09);
+      }
+
+      playConnectSuccess() {
+        this.playTone(523.25, 'triangle', 0.22, 0.16, 0);
+        this.playTone(659.25, 'triangle', 0.24, 0.16, 0.07);
+        this.playTone(783.99, 'sine', 0.32, 0.18, 0.14);
+        this.playTone(1046.5, 'sine', 0.4, 0.16, 0.21);
+      }
+
+      playConnectWrong() {
+        this.playTone(240, 'sawtooth', 0.2, 0.11, 0);
+        this.playTone(185, 'sawtooth', 0.28, 0.11, 0.12);
+      }
+
+      playFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, 'triangle', 0.26, 0.16, idx * 0.11);
+        });
+      }
+
+      startBgm() {
+        if (this.muted || this.bgmInterval) return;
+        const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46];
+        this.bgmInterval = setInterval(() => {
+          if (this.muted) return;
+          const freq = melody[this.bgmStep % melody.length];
+          this.playTone(freq, 'sine', 0.35, 0.022);
+          this.bgmStep++;
+        }, 640);
+      }
+
+      stopBgm() {
+        if (this.bgmInterval) {
+          clearInterval(this.bgmInterval);
+          this.bgmInterval = null;
+        }
+      }
+    }
+
+    const audioEngine = new SoundEngine();
+
+    /**
+     * 2. DATABASE KURIKULUM PPKn KELAS 4 (2 PINTU MATERI + 1 PINTU PROYEK)
+     *    - Pintu 1 ("PANCASILA"): 6 Layout
+     *    - Pintu 2 ("ATURAN, HAK & KEWAJIBAN"): 9 Layout
+     *    - Pintu 3 ("PROYEK"): Unggah Video Komitmen 30-60 Detik (Auto-Kompres)
+     */
+    const MESH_EMOJIS = {
+      star: '⭐', pray: '🤲', chain: '🔗', heart: '❤️', tree: '🌳', handshake: '🤝',
+      bull: '🐂', mic: '🎙️', rice: '🌾', scales: '⚖️', scroll: '📜', book: '📘',
+      flag: '🇮🇩', batik: '💠', gift: '🎁', coin: '🪙', home: '🏠', rulebook: '📋',
+      clock: '⏰', school: '🏫', bow: '🙇', stop: '🛑', broom: '🧹'
+    };
+
+    const DOORS_DATA = [
+      {
+        doorId: 1,
+        cleanTitle: 'PANCASILA',
+        subtitle: 'Makna Sila 1–5, Tokoh Perumus & Penerapan Sehari-hari',
+        themeColor: '#f59e0b',
+        badgeText: '6 Tantangan Layout',
+        layouts: [
+          {
+            id: 'd1_l1',
+            doorId: 1,
+            num: 1,
+            title: 'Simbol Dasar Sila 1 & 2',
+            difficulty: 'Level 1 • Mudah',
+            obstacles: [],
+            pairs: [
+              {
+                pairId: 'd1l1_1',
+                sourceMesh: 'star',
+                targetMesh: 'pray',
+                color: '#f59e0b',
+                sourceTitle: 'Bintang Emas (Sila 1)',
+                sourceInfo: 'Bintang emas melambangkan cahaya Ketuhanan Yang Maha Esa bagi seluruh rakyat Indonesia.',
+                targetTitle: 'Berdoa Sebelum Belajar',
+                targetInfo: 'Keenan dan teman-teman di SDN Gladak Anyar 2 berdoa khusyuk sesuai agama masing-masing sebelum pelajaran dimulai.'
+              },
+              {
+                pairId: 'd1l1_2',
+                sourceMesh: 'chain',
+                targetMesh: 'heart',
+                color: '#ec4899',
+                sourceTitle: 'Rantai Emas (Sila 2)',
+                sourceInfo: 'Mata rantai persegi dan lingkaran saling berkaitan melambangkan kemanusiaan yang adil dan beradab.',
+                targetTitle: 'Menjenguk Teman Sakit',
+                targetInfo: 'Zaura bersama teman kelas menjenguk sahabat yang sakit dengan penuh kasih sayang tanpa membeda-bedakan.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'LOTS • Makna Sila 1 & 2',
+              question: 'Mata rantai pada perisai Garuda Pancasila terdiri atas bentuk persegi dan lingkaran yang saling menyambung tanpa putus. Makna simbol tersebut adalah...',
+              options: [
+                'Laki-laki dan perempuan Indonesia saling membutuhkan dan bersatu dalam kemanusiaan',
+                'Kekayaan alam Indonesia sangat melimpah di lautan dan daratan',
+                'Seluruh warga wajib berkumpul di balai desa setiap hari Minggu',
+                'Setiap daerah memiliki bahasa daerah yang berbeda-beda'
+              ],
+              correctIndex: 0,
+              explanation: 'Tepat sekali! Rantai persegi (laki-laki) dan lingkaran (perempuan) saling bertaut melambangkan hubungan kemanusiaan yang setara dan saling membantu.'
+            }
+          },
+          {
+            id: 'd1_l2',
+            doorId: 1,
+            num: 2,
+            title: 'Simbol Sila 3, 4 & 5',
+            difficulty: 'Level 2 • Dasar',
+            obstacles: [],
+            pairs: [
+              {
+                pairId: 'd1l2_1',
+                sourceMesh: 'tree',
+                targetMesh: 'handshake',
+                color: '#10b981',
+                sourceTitle: 'Pohon Beringin (Sila 3)',
+                sourceInfo: 'Pohon beringin berakar tunjang dan berdaun rindang melambangkan tempat berteduh persatuan bangsa.',
+                targetTitle: 'Gotong Royong "Ro-Ro"',
+                targetInfo: 'Warga Pamekasan bergotong royong "ro-ro" membersihkan lingkungan kampung agar tetap rukun dan bersatu.'
+              },
+              {
+                pairId: 'd1l2_2',
+                sourceMesh: 'bull',
+                targetMesh: 'mic',
+                color: '#ef4444',
+                sourceTitle: 'Kepala Banteng (Sila 4)',
+                sourceInfo: 'Banteng adalah hewan sosial yang suka berkumpul, melambangkan musyawarah mufakat.',
+                targetTitle: 'Musyawarah Ketua Kelas',
+                targetInfo: 'Murid kelas 4 bermusyawarah dengan tertib dan menghargai pendapat teman saat memilih ketua kelas.'
+              },
+              {
+                pairId: 'd1l2_3',
+                sourceMesh: 'rice',
+                targetMesh: 'scales',
+                color: '#0ea5e9',
+                sourceTitle: 'Padi & Kapas (Sila 5)',
+                sourceInfo: 'Padi (pangan) dan kapas (sandang) melambangkan kebutuhan dasar dan keadilan sosial bagi semua.',
+                targetTitle: 'Membagi Tugas Secara Adil',
+                targetInfo: 'Ketua kelompok membagi tugas proyek secara adil sesuai kemampuan setiap anggota kelompok.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'LOTS/MOTS • Sila ke-4 Pancasila',
+              question: 'Saat rapat kelas menentukan tujuan karya wisata di Pamekasan, pendapatmu tidak terpilih menjadi keputusan akhir. Sikap yang sesuai dengan Sila ke-4 adalah...',
+              options: [
+                'Menerima keputusan bersama dengan lapang dada dan ikut melaksanakannya',
+                'Menolak ikut kegiatan karena usul tidak diterima',
+                'Memaksa ketua kelas mengulang pemungutan suara sampai usulmu menang',
+                'Marah kepada teman-teman yang berbeda pilihan'
+              ],
+              correctIndex: 0,
+              explanation: 'Hebat! Dalam musyawarah mufakat (Sila ke-4), keputusan bersama harus dihormati dan dilaksanakan dengan penuh tanggung jawab.'
+            }
+          },
+          {
+            id: 'd1_l3',
+            doorId: 1,
+            num: 3,
+            title: 'Keteladanan Tokoh Perumus',
+            difficulty: 'Level 3 • Menengah',
+            obstacles: [
+              { rx: 0.5, ry: 0.52, rw: 0.13, rh: 0.065, label: 'Pilar Sejarah' }
+            ],
+            pairs: [
+              {
+                pairId: 'd1l3_1',
+                sourceMesh: 'scroll',
+                targetMesh: 'mic',
+                color: '#f97316',
+                sourceTitle: 'Ir. Soekarno (1 Juni 1945)',
+                sourceInfo: 'Menyampaikan pidato rumusan lima dasar negara dan mengusulkan nama "Pancasila" pada sidang BPUPKI.',
+                targetTitle: 'Pidato Kelahiran Pancasila',
+                targetInfo: 'Berani menyampaikan gagasan besar demi persatuan bangsa Indonesia pada 1 Juni 1945.'
+              },
+              {
+                pairId: 'd1l3_2',
+                sourceMesh: 'scales',
+                targetMesh: 'handshake',
+                color: '#0284c7',
+                sourceTitle: 'Drs. Moh. Hatta',
+                sourceInfo: 'Tokoh perumus yang mengutamakan persatuan nasional dan semangat musyawarah demi keutuhan bangsa.',
+                targetTitle: 'Menjaga Keutuhan Bangsa',
+                targetInfo: 'Rela berdiskusi bijaksana agar seluruh rakyat dari Sabang sampai Merauke tetap bersatu.'
+              },
+              {
+                pairId: 'd1l3_3',
+                sourceMesh: 'book',
+                targetMesh: 'flag',
+                color: '#8b5cf6',
+                sourceTitle: 'Mr. Moh. Yamin',
+                sourceInfo: 'Salah satu tokoh perumus dasar negara pada sidang pertama BPUPKI tanggal 29 Mei 1945.',
+                targetTitle: 'Gagasan Dasar Negara',
+                targetInfo: 'Menyumbangkan pemikiran tertulis dan lisan tentang peri kebangsaan dan peri kemanusiaan.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'MOTS • Tokoh Perumus Pancasila',
+              question: 'Para tokoh perumus Pancasila (Ir. Soekarno, Drs. Moh. Hatta, Mr. Moh. Yamin) memiliki latar belakang berbeda namun berhasil merumuskan dasar negara. Teladan utama yang dapat Kamu tiru di sekolah adalah...',
+              options: [
+                'Mengutamakan kepentingan bersama dan persatuan di atas kepentingan pribadi',
+                'Selalu mempertahankan pendapat sendiri agar terlihat paling pintar',
+                'Hanya mau berteman dengan teman yang berasal dari daerah yang sama',
+                'Menghindari diskusi kelompok karena takut berbeda pendapat'
+              ],
+              correctIndex: 0,
+              explanation: 'Benar! Semangat rela berkorban dan mengutamakan persatuan para tokoh perumus menjadi teladan utama dalam kehidupan sehari-hari.'
+            }
+          },
+          {
+            id: 'd1_l4',
+            doorId: 1,
+            num: 4,
+            title: 'Bahasa Persatuan & Toleransi',
+            difficulty: 'Level 4 • Menengah+',
+            obstacles: [
+              { rx: 0.36, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Tugu Batik' },
+              { rx: 0.64, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Tugu Lancor' }
+            ],
+            pairs: [
+              {
+                pairId: 'd1l4_1',
+                sourceMesh: 'flag',
+                targetMesh: 'mic',
+                color: '#e11d48',
+                sourceTitle: 'Bahasa Indonesia Pemersatu',
+                sourceInfo: 'Bahasa Indonesia menjembatani komunikasi antarwarga dari berbagai suku dan bahasa daerah.',
+                targetTitle: 'Diskusi Lintas Daerah',
+                targetInfo: 'Menggunakan Bahasa Indonesia yang baik dan santun saat berkenalan dengan teman baru dari luar kota.'
+              },
+              {
+                pairId: 'd1l4_2',
+                sourceMesh: 'pray',
+                targetMesh: 'heart',
+                color: '#f59e0b',
+                sourceTitle: 'Toleransi Antarumat Beragama',
+                sourceInfo: 'Menghormati teman yang sedang menjalankan ibadah sesuai keyakinannya.',
+                targetTitle: 'Tidak Gaduh Saat Ibadah',
+                targetInfo: 'Menjaga ketenangan di sekitar tempat ibadah dan mengucapkan selamat hari raya dengan tulus.'
+              },
+              {
+                pairId: 'd1l4_3',
+                sourceMesh: 'batik',
+                targetMesh: 'tree',
+                color: '#7c3aed',
+                sourceTitle: 'Cinta Budaya Lokal Nusantara',
+                sourceInfo: 'Melestarikan kekayaan budaya daerah sebagai bagian dari jati diri bangsa Indonesia.',
+                targetTitle: 'Bangga Batik Tulis Klampar',
+                targetInfo: 'Memakai seragam batik khas Pamekasan dengan bangga dan mengenalkannya kepada teman.'
+              },
+              {
+                pairId: 'd1l4_4',
+                sourceMesh: 'gift',
+                targetMesh: 'chain',
+                color: '#10b981',
+                sourceTitle: 'Kepedulian Sosial Kemanusiaan',
+                sourceInfo: 'Membantu sesama yang tertimpa musibah tanpa memandang suku maupun status sosial.',
+                targetTitle: 'Donasi Bencana Alam',
+                targetInfo: 'Menyisihkan sebagian uang jajan untuk membantu korban banjir bersama teman-teman sekolah.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'MOTS/HOTS • Persatuan dalam Keberagaman',
+              question: 'Di kelas 4 terdapat murid pindahan dari luar Pulau Madura yang belum fasih berbahasa Madura. Sebagai wujud pengamalan Sila ke-3 Pancasila, sikap terbaik Kamu adalah...',
+              options: [
+                'Mengajaknya berbicara menggunakan Bahasa Indonesia yang ramah agar ia merasa diterima',
+                'Menertawakan logat bicaranya bersama teman sebangku',
+                'Membiarkannya bermain sendirian saat jam istirahat',
+                'Memaksanya langsung fasih berbahasa daerah dalam satu hari'
+              ],
+              correctIndex: 0,
+              explanation: 'Cerdas! Bahasa Indonesia adalah bahasa persatuan yang membuat setiap anak Indonesia merasa nyaman dan bersaudara.'
+            }
+          },
+          {
+            id: 'd1_l5',
+            doorId: 1,
+            num: 5,
+            title: 'Penerapan Nilai di Lingkungan',
+            difficulty: 'Level 5 • Sulit',
+            obstacles: [
+              { rx: 0.35, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Pos Ronda' },
+              { rx: 0.65, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Taman Kota' }
+            ],
+            pairs: [
+              {
+                pairId: 'd1l5_1',
+                sourceMesh: 'coin',
+                targetMesh: 'pray',
+                color: '#f59e0b',
+                sourceTitle: 'Kejujuran di Kantin Sekolah',
+                sourceInfo: 'Meyakini Tuhan Maha Melihat sehingga selalu berperilaku jujur meski tanpa pengawasan.',
+                targetTitle: 'Bayar Sesuai Harga Jajanan',
+                targetInfo: 'Memasukkan uang pas ke kotak Kantin Kejujuran SDN Gladak Anyar 2.'
+              },
+              {
+                pairId: 'd1l5_2',
+                sourceMesh: 'rice',
+                targetMesh: 'home',
+                color: '#0ea5e9',
+                sourceTitle: 'Hidup Hemat & Tidak Boros',
+                sourceInfo: 'Sila ke-5 mengajarkan pola hidup sederhana, hemat energi, dan tidak bergaya hidup mewah.',
+                targetTitle: 'Menabung & Hemat Listrik',
+                targetInfo: 'Mematikan lampu kamar saat siang hari dan menyisihkan uang saku untuk ditabung.'
+              },
+              {
+                pairId: 'd1l5_3',
+                sourceMesh: 'bull',
+                targetMesh: 'handshake',
+                color: '#ef4444',
+                sourceTitle: 'Mufakat Paguyuban Warga',
+                sourceInfo: 'Mengutamakan dialog kekeluargaan dalam menyelesaikan masalah lingkungan RT.',
+                targetTitle: 'Ronda & Kerja Bakti Kampung',
+                targetInfo: 'Warga berdiskusi menentukan jadwal kerja bakti membersihkan selokan sebelum musim hujan.'
+              },
+              {
+                pairId: 'd1l5_4',
+                sourceMesh: 'chain',
+                targetMesh: 'gift',
+                color: '#ec4899',
+                sourceTitle: 'Menghormati Hak Orang Lain',
+                sourceInfo: 'Tidak berbuat semena-mena terhadap teman yang lebih kecil atau berbeda kemampuan.',
+                targetTitle: 'Melindungi Teman dari Ejekan',
+                targetInfo: 'Menegur dengan santun jika ada teman yang mengejek dan mengajak bermain bersama.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'HOTS • Analisis Penerapan Sila 5',
+              question: 'Keenan selalu menghabiskan bekal makanannya tanpa menyisakan nasi dan rutin menabung sisa uang jajannya. Perilaku Keenan mencerminkan pengamalan...',
+              options: [
+                'Sila ke-5: Tidak bersikap boros dan menghargai hasil kerja keras pembuat pangan',
+                'Sila ke-1: Melaksanakan ibadah tepat waktu',
+                'Sila ke-4: Memimpin musyawarah di kelas',
+                'Sila ke-3: Menyanyikan lagu wajib nasional'
+              ],
+              correctIndex: 0,
+              explanation: 'Luar biasa! Menghargai makanan dan hidup hemat tidak boros merupakan pengamalan Sila ke-5 Pancasila (Padi dan Kapas).'
+            }
+          },
+          {
+            id: 'd1_l6',
+            doorId: 1,
+            num: 6,
+            title: 'Master Integrasi Pancasila',
+            difficulty: 'Level 6 • HOTS',
+            obstacles: [
+              { rx: 0.36, ry: 0.52, rw: 0.11, rh: 0.06, label: 'Gerbang 1' },
+              { rx: 0.64, ry: 0.52, rw: 0.11, rh: 0.06, label: 'Gerbang 2' }
+            ],
+            pairs: [
+              {
+                pairId: 'd1l6_1',
+                sourceMesh: 'star',
+                targetMesh: 'coin',
+                color: '#f59e0b',
+                sourceTitle: 'Sila 1 • Ketuhanan & Kejujuran',
+                sourceInfo: 'Keimanan kepada Tuhan diwujudkan melalui perkataan dan perbuatan yang jujur setiap saat.',
+                targetTitle: 'Mengembalikan Dompet Temuan',
+                targetInfo: 'Menyerahkan dompet yang ditemukan di Taman Gladak Anyar kepada petugas keamanan.'
+              },
+              {
+                pairId: 'd1l6_2',
+                sourceMesh: 'chain',
+                targetMesh: 'heart',
+                color: '#ec4899',
+                sourceTitle: 'Sila 2 • Kemanusiaan Adil Beradab',
+                sourceInfo: 'Mengakui persamaan derajat, hak, dan martabat setiap manusia.',
+                targetTitle: 'Antre Tertib Membantu Lansia',
+                targetInfo: 'Memberikan tempat duduk kepada nenek dan ibu hamil di ruang tunggu umum.'
+              },
+              {
+                pairId: 'd1l6_3',
+                sourceMesh: 'tree',
+                targetMesh: 'batik',
+                color: '#10b981',
+                sourceTitle: 'Sila 3 • Persatuan Nusantara',
+                sourceInfo: 'Menempatkan persatuan dan kesatuan bangsa di atas kepentingan golongan.',
+                targetTitle: 'Festival Budaya & Batik Lokal',
+                targetInfo: 'Menampilkan tarian daerah dan karya batik Pamekasan dengan penuh kebanggaan.'
+              },
+              {
+                pairId: 'd1l6_4',
+                sourceMesh: 'bull',
+                targetMesh: 'mic',
+                color: '#ef4444',
+                sourceTitle: 'Sila 4 • Kerakyatan & Hikmat',
+                sourceInfo: 'Setiap keputusan bersama diambil melalui musyawarah dengan akal sehat dan hati nurani.',
+                targetTitle: 'Menyusun Kesepakatan Kelas',
+                targetInfo: 'Seluruh murid mengusulkan aturan kelas bersama dan menandatanganinya dengan senang hati.'
+              },
+              {
+                pairId: 'd1l6_5',
+                sourceMesh: 'rice',
+                targetMesh: 'scales',
+                color: '#0ea5e9',
+                sourceTitle: 'Sila 5 • Keadilan Sosial',
+                sourceInfo: 'Menjaga keseimbangan antara hak pribadi dan kepentingan umum di fasilitas publik.',
+                targetTitle: 'Merawat Fasilitas Taman Kota',
+                targetInfo: 'Tidak mencoret-coret bangku taman agar semua warga dapat menikmatinya dengan nyaman.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'HOTS • Evaluasi Komprehensif Pancasila',
+              question: 'Ketika terjadi perbedaan pendapat saat kerja kelompok, Zaura menenangkan teman-temannya, mengajak berdiskusi dengan Bahasa Indonesia yang santun, lalu membagi tugas secara adil. Tindakan Zaura memadukan nilai sila ke-...',
+              options: [
+                'Sila ke-3 (Persatuan), Sila ke-4 (Musyawarah), dan Sila ke-5 (Keadilan)',
+                'Hanya Sila ke-1 saja tanpa keterkaitan dengan sila lainnya',
+                'Sila ke-1 dan Sila ke-2 saja',
+                'Tidak mencerminkan nilai Pancasila sama sekali'
+              ],
+              correctIndex: 0,
+              explanation: 'Sempurna! Kelima sila Pancasila saling menjiwai satu sama lain dalam tindakan nyata sehari-hari. Kamu berhasil menaklukkan Pintu 1!'
+            }
+          }
+        ]
+      },
+      {
+        doorId: 2,
+        cleanTitle: 'ATURAN, HAK & KEWAJIBAN',
+        subtitle: 'Norma, Tata Tertib & Keseimbangan Peran Anak',
+        themeColor: '#0ea5e9',
+        badgeText: '9 Tantangan Layout',
+        layouts: [
+          {
+            id: 'd2_l1',
+            doorId: 2,
+            num: 1,
+            title: 'Aturan Tertulis di Sekolah',
+            difficulty: 'Level 1 • Mudah',
+            obstacles: [],
+            pairs: [
+              {
+                pairId: 'd2l1_1',
+                sourceMesh: 'rulebook',
+                targetMesh: 'clock',
+                color: '#0284c7',
+                sourceTitle: 'Tata Tertib Jam Masuk',
+                sourceInfo: 'Aturan tertulis sekolah mewajibkan murid hadir sebelum bel masuk berbunyi.',
+                targetTitle: 'Tiba Pukul 06.45 WIB',
+                targetInfo: 'Berangkat lebih awal ke SDN Gladak Anyar 2 agar tidak terlambat mengikuti upacara.'
+              },
+              {
+                pairId: 'd2l1_2',
+                sourceMesh: 'school',
+                targetMesh: 'batik',
+                color: '#10b981',
+                sourceTitle: 'Aturan Seragam Sekolah',
+                sourceInfo: 'Memakai seragam sesuai jadwal hari melatih kedisiplinan dan kerapian murid.',
+                targetTitle: 'Seragam Rapi & Beratribut',
+                targetInfo: 'Memakai seragam putih-merah atau batik Pamekasan lengkap dengan topi dan dasi.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'LOTS • Aturan Tertulis Sekolah',
+              question: 'Tata tertib sekolah yang ditempel di dinding kelas merupakan contoh aturan tertulis yang dibuat untuk...',
+              options: [
+                'Menciptakan ketertiban, keamanan, dan kenyamanan belajar bagi seluruh warga sekolah',
+                'Membatasi murid agar tidak boleh berteman di sekolah',
+                'Menghukum murid setiap hari tanpa alasan yang jelas',
+                'Menggantikan peran orang tua di rumah'
+              ],
+              correctIndex: 0,
+              explanation: 'Tepat sekali! Aturan tertulis di sekolah berfungsi menjaga ketertiban sehingga suasana belajar menjadi aman dan menyenangkan.'
+            }
+          },
+          {
+            id: 'd2_l2',
+            doorId: 2,
+            num: 2,
+            title: 'Aturan Tidak Tertulis (Norma)',
+            difficulty: 'Level 2 • Dasar',
+            obstacles: [],
+            pairs: [
+              {
+                pairId: 'd2l2_1',
+                sourceMesh: 'bow',
+                targetMesh: 'handshake',
+                color: '#8b5cf6',
+                sourceTitle: 'Adab "Andhap Asor"',
+                sourceInfo: 'Kebiasaan sopan santun masyarakat Madura merendahkan badan saat berjalan di depan orang tua.',
+                targetTitle: 'Menyapa & Membungkuk Santun',
+                targetInfo: 'Mengucapkan permisi dengan ramah saat berpapasan dengan guru di koridor sekolah.'
+              },
+              {
+                pairId: 'd2l2_2',
+                sourceMesh: 'heart',
+                targetMesh: 'home',
+                color: '#f59e0b',
+                sourceTitle: 'Norma Kesopanan di Rumah',
+                sourceInfo: 'Aturan tidak tertulis dalam keluarga untuk menghormati orang tua dan menyayangi adik.',
+                targetTitle: 'Berpamitan Sebelum Berangkat',
+                targetInfo: 'Mencium tangan ayah dan ibu serta meminta doa restu sebelum pergi ke sekolah.'
+              },
+              {
+                pairId: 'd2l2_3',
+                sourceMesh: 'mic',
+                targetMesh: 'book',
+                color: '#ec4899',
+                sourceTitle: 'Etika Berbicara di Kelas',
+                sourceInfo: 'Menghargai teman atau guru yang sedang berbicara tanpa memotong pembicaraan.',
+                targetTitle: 'Mengangkat Tangan Sebelum Bertanya',
+                targetInfo: 'Mengacungkan jari dengan sopan dan menunggu dipersilakan guru sebelum berpendapat.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'LOTS/MOTS • Norma Tidak Tertulis',
+              question: 'Meskipun tidak tertulis di buku tata tertib, setiap anak sebaiknya mengetuk pintu dan mengucapkan salam sebelum masuk ke ruang guru. Hal ini merupakan penerapan...',
+              options: [
+                'Norma kesopanan tidak tertulis dalam pergaulan sehari-hari',
+                'Aturan lalu lintas jalan raya',
+                'Sanksi denda administrasi sekolah',
+                'Peraturan pertandingan olahraga'
+              ],
+              correctIndex: 0,
+              explanation: 'Benar! Norma kesopanan lahir dari kebiasaan baik masyarakat untuk saling menghormati satu sama lain.'
+            }
+          },
+          {
+            id: 'd2_l3',
+            doorId: 2,
+            num: 3,
+            title: 'Aturan di Lingkungan Masyarakat',
+            difficulty: 'Level 3 • Dasar+',
+            obstacles: [
+              { rx: 0.5, ry: 0.52, rw: 0.13, rh: 0.065, label: 'Balai RT' }
+            ],
+            pairs: [
+              {
+                pairId: 'd2l3_1',
+                sourceMesh: 'stop',
+                targetMesh: 'clock',
+                color: '#ef4444',
+                sourceTitle: 'Aturan Jam Belajar Masyarakat',
+                sourceInfo: 'Kesepakatan warga kampung agar suasana tenang pukul 18.00–20.00 WIB untuk waktu belajar anak.',
+                targetTitle: 'Mengecilkan Suara TV Malam Hari',
+                targetInfo: 'Tidak menyalakan musik keras-keras pada malam hari agar tetangga dapat belajar dan beristirahat.'
+              },
+              {
+                pairId: 'd2l3_2',
+                sourceMesh: 'broom',
+                targetMesh: 'tree',
+                color: '#10b981',
+                sourceTitle: 'Aturan Kebersihan Lingkungan',
+                sourceInfo: 'Larangan membuang sampah ke selokan demi mencegah banjir di musim penghujan.',
+                targetTitle: 'Memilah Sampah Organik & Plastik',
+                targetInfo: 'Membuang bungkus jajanan ke tempat sampah terpilah saat bermain di Taman Gladak Anyar.'
+              },
+              {
+                pairId: 'd2l3_3',
+                sourceMesh: 'home',
+                targetMesh: 'rulebook',
+                color: '#0284c7',
+                sourceTitle: 'Aturan Tamu Lapor RT',
+                sourceInfo: 'Tamu yang menginap lebih dari 24 jam wajib melapor kepada Ketua RT setempat.',
+                targetTitle: 'Menjaga Keamanan Kampung',
+                targetInfo: 'Membantu menjaga ketertiban dan keamanan lingkungan tempat tinggal bersama warga.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'MOTS • Aturan Lingkungan Sekitar',
+              question: 'Apa akibat yang paling mungkin terjadi jika warga membuang sampah sembarangan ke saluran air di sekitar lingkungan tempat tinggal?',
+              options: [
+                'Saluran air tersumbat, menimbulkan bau tidak sedap, dan menyebabkan banjir saat hujan',
+                'Lingkungan menjadi semakin indah dan air mengalir lebih deras',
+                'Ikan-ikan di sungai bertambah banyak dan sehat',
+                'Warga mendapatkan penghargaan kebersihan lingkungan'
+              ],
+              correctIndex: 0,
+              explanation: 'Tepat! Pelanggaran aturan kebersihan lingkungan merugikan seluruh warga karena memicu penyakit dan banjir.'
+            }
+          },
+          {
+            id: 'd2_l4',
+            doorId: 2,
+            num: 4,
+            title: 'Hak Anak di Sekolah',
+            difficulty: 'Level 4 • Menengah',
+            obstacles: [
+              { rx: 0.5, ry: 0.52, rw: 0.13, rh: 0.065, label: 'Perpustakaan' }
+            ],
+            pairs: [
+              {
+                pairId: 'd2l4_1',
+                sourceMesh: 'book',
+                targetMesh: 'school',
+                color: '#0284c7',
+                sourceTitle: 'Hak Mendapat Pengajaran',
+                sourceInfo: 'Setiap murid berhak memperoleh ilmu pengetahuan dan bimbingan belajar dari guru.',
+                targetTitle: 'Bertanya Materi yang Belum Paham',
+                targetInfo: 'Murid berhak meminta penjelasan ulang kepada guru dengan santun saat kesulitan belajar.'
+              },
+              {
+                pairId: 'd2l4_2',
+                sourceMesh: 'scales',
+                targetMesh: 'star',
+                color: '#f59e0b',
+                sourceTitle: 'Hak Penilaian yang Adil',
+                sourceInfo: 'Murid berhak menerima nilai hasil belajar secara objektif sesuai usahanya.',
+                targetTitle: 'Menerima Hasil Evaluasi SAS',
+                targetInfo: 'Mendapatkan umpan balik dan apresiasi atas hasil ujian yang telah dikerjakan sendiri.'
+              },
+              {
+                pairId: 'd2l4_3',
+                sourceMesh: 'heart',
+                targetMesh: 'handshake',
+                color: '#ec4899',
+                sourceTitle: 'Hak Perlindungan & Keamanan',
+                sourceInfo: 'Sekolah wajib menjadi ruang ramah anak yang bebas dari perundungan (bullying).',
+                targetTitle: 'Bermain Aman di Halaman Sekolah',
+                targetInfo: 'Semua murid berhak bermain bersama teman dengan rasa aman dan gembira saat istirahat.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'MOTS • Hak Anak di Sekolah',
+              question: 'Saat jam istirahat, semua murid ingin meminjam buku cerita di perpustakaan sekolah. Hak setiap murid di perpustakaan adalah...',
+              options: [
+                'Mendapat pelayanan peminjaman buku yang sama dengan tertib sesuai giliran',
+                'Mengambil semua buku tanpa mencatat di buku peminjaman',
+                'Mencoret-coret halaman buku cerita agar tidak dipinjam teman lain',
+                'Berteriak-teriak di dalam ruang baca perpustakaan'
+              ],
+              correctIndex: 0,
+              explanation: 'Benar! Setiap murid memiliki hak yang sama untuk memanfaatkan fasilitas perpustakaan dengan tetap mematuhi aturannya.'
+            }
+          },
+          {
+            id: 'd2_l5',
+            doorId: 2,
+            num: 5,
+            title: 'Kewajiban Anak di Sekolah',
+            difficulty: 'Level 5 • Menengah',
+            obstacles: [
+              { rx: 0.36, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Papan Piket' },
+              { rx: 0.64, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Taman Kelas' }
+            ],
+            pairs: [
+              {
+                pairId: 'd2l5_1',
+                sourceMesh: 'broom',
+                targetMesh: 'school',
+                color: '#10b981',
+                sourceTitle: 'Kewajiban Piket Kebersihan',
+                sourceInfo: 'Menjaga kebersihan ruang kelas merupakan tanggung jawab seluruh anggota kelas.',
+                targetTitle: 'Menyapu & Menghapus Papan Tulis',
+                targetInfo: 'Regu piket datang lebih pagi untuk menyapu lantai dan merapikan meja kelas.'
+              },
+              {
+                pairId: 'd2l5_2',
+                sourceMesh: 'book',
+                targetMesh: 'clock',
+                color: '#3b82f6',
+                sourceTitle: 'Kewajiban Belajar Sungguh-Sungguh',
+                sourceInfo: 'Murid wajib memperhatikan penjelasan guru dan menyelesaikan tugas tepat waktu.',
+                targetTitle: 'Mengumpulkan Tugas Tepat Waktu',
+                targetInfo: 'Mengerjakan latihan soal dengan mandiri dan mengumpulkannya sesuai jadwal.'
+              },
+              {
+                pairId: 'd2l5_3',
+                sourceMesh: 'bow',
+                targetMesh: 'rulebook',
+                color: '#8b5cf6',
+                sourceTitle: 'Kewajiban Menghormati Guru',
+                sourceInfo: 'Mendengarkan nasihat guru dan bertutur kata sopan kepada seluruh warga sekolah.',
+                targetTitle: 'Menyimak Pelajaran dengan Tertib',
+                targetInfo: 'Tidak mengobrol sendiri saat guru sedang menjelaskan materi di depan kelas.'
+              },
+              {
+                pairId: 'd2l5_4',
+                sourceMesh: 'tree',
+                targetMesh: 'heart',
+                color: '#f59e0b',
+                sourceTitle: 'Kewajiban Merawat Fasilitas',
+                sourceInfo: 'Menjaga meja, kursi, dan tanaman sekolah agar tidak rusak.',
+                targetTitle: 'Menyiram Tanaman Depan Kelas',
+                targetInfo: 'Merawat pot bunga di teras kelas agar sekolah tampak asri dan sejuk.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'MOTS • Kewajiban Anak di Sekolah',
+              question: 'Hari ini adalah jadwal regu piket Keenan, tetapi ia ingin langsung pulang bermain layang-layang. Tindakan bertanggung jawab yang seharusnya dilakukan Keenan adalah...',
+              options: [
+                'Menyelesaikan tugas piket kelas bersama regunya terlebih dahulu sebelum pulang bermain',
+                'Pulang diam-diam tanpa memberi tahu anggota regu piket lainnya',
+                'Menyuruh teman yang bukan jadwal piket untuk menyapu menggantikannya',
+                'Menyembunyikan sapu agar tidak ada yang bisa menyapu'
+              ],
+              correctIndex: 0,
+              explanation: 'Mantap! Mendahulukan kewajiban piket menunjukkan sikap disiplin dan tanggung jawab terhadap kebersihan kelas.'
+            }
+          },
+          {
+            id: 'd2_l6',
+            doorId: 2,
+            num: 6,
+            title: 'Hak & Kewajiban Anak di Rumah',
+            difficulty: 'Level 6 • Menengah+',
+            obstacles: [
+              { rx: 0.36, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Ruang Keluarga' },
+              { rx: 0.64, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Kamar Belajar' }
+            ],
+            pairs: [
+              {
+                pairId: 'd2l6_1',
+                sourceMesh: 'heart',
+                targetMesh: 'home',
+                color: '#ec4899',
+                sourceTitle: 'Hak Kasih Sayang Keluarga',
+                sourceInfo: 'Anak berhak mendapatkan perhatian, kasih sayang, dan perlindungan dari orang tua.',
+                targetTitle: 'Ditemani & Didengarkan Orang Tua',
+                targetInfo: 'Bercerita tentang pengalaman belajar di sekolah dengan hangat bersama ayah dan ibu.'
+              },
+              {
+                pairId: 'd2l6_2',
+                sourceMesh: 'rice',
+                targetMesh: 'gift',
+                color: '#f59e0b',
+                sourceTitle: 'Hak Kebutuhan Dasar & Gizi',
+                sourceInfo: 'Anak berhak memperoleh makanan sehat, pakaian layak, dan tempat tinggal nyaman.',
+                targetTitle: 'Sarapan Sehat Sebelum Sekolah',
+                targetInfo: 'Menikmati sarapan bergizi yang disiapkan keluarga sebelum berangkat belajar.'
+              },
+              {
+                pairId: 'd2l6_3',
+                sourceMesh: 'broom',
+                targetMesh: 'clock',
+                color: '#10b981',
+                sourceTitle: 'Kewajiban Membantu Orang Tua',
+                sourceInfo: 'Anak wajib membantu meringankan pekerjaan rumah sesuai kemampuannya.',
+                targetTitle: 'Merapikan Kamar Tidur Sendiri',
+                targetInfo: 'Melipat selimut dan menata buku pelajaran setiap pagi setelah bangun tidur.'
+              },
+              {
+                pairId: 'd2l6_4',
+                sourceMesh: 'bow',
+                targetMesh: 'mic',
+                color: '#0284c7',
+                sourceTitle: 'Kewajiban Mematuhi Nasihat',
+                sourceInfo: 'Mendengarkan nasihat orang tua dan berbicara dengan nada lembut di rumah.',
+                targetTitle: 'Izin Saat Hendak Bermain',
+                targetInfo: 'Selalu meminta izin kepada orang tua sebelum pergi bermain ke rumah teman.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'MOTS/HOTS • Hak & Kewajiban di Rumah',
+              question: 'Orang tua telah memenuhi hak Kamu berupa perlengkapan sekolah yang lengkap dan ruang belajar nyaman. Kewajiban yang sebaiknya Kamu lakukan untuk membalas kebaikan tersebut adalah...',
+              options: [
+                'Rajin belajar, menjaga kerapian perlengkapan sekolah, dan mematuhi nasihat orang tua',
+                'Meminta dibelikan mainan baru setiap hari meski tidak dibutuhkan',
+                'Menonton televisi sampai larut malam tanpa mengerjakan PR',
+                'Membiarkan buku pelajaran berserakan di lantai ruang tamu'
+              ],
+              correctIndex: 0,
+              explanation: 'Bagus sekali! Belajar tekun dan merawat barang milik sendiri adalah wujud syukur atas hak yang telah dipenuhi orang tua.'
+            }
+          },
+          {
+            id: 'd2_l7',
+            doorId: 2,
+            num: 7,
+            title: 'Keseimbangan Hak & Kewajiban',
+            difficulty: 'Level 7 • Sulit',
+            obstacles: [
+              { rx: 0.35, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Neraca 1' },
+              { rx: 0.65, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Neraca 2' }
+            ],
+            pairs: [
+              {
+                pairId: 'd2l7_1',
+                sourceMesh: 'scales',
+                targetMesh: 'broom',
+                color: '#0ea5e9',
+                sourceTitle: 'Ingin Kelas Bersih & Nyaman',
+                sourceInfo: 'Hak menikmati udara segar dan kelas bersih harus diimbangi kewajiban menjaga kebersihan.',
+                targetTitle: 'Buang Sampah pada Tempatnya',
+                targetInfo: 'Tidak meninggalkan sampah di laci meja agar kelas tetap higienis dan wangi.'
+              },
+              {
+                pairId: 'd2l7_2',
+                sourceMesh: 'mic',
+                targetMesh: 'bow',
+                color: '#8b5cf6',
+                sourceTitle: 'Ingin Pendapat Didengarkan',
+                sourceInfo: 'Hak menyampaikan pendapat saat diskusi harus diimbangi kewajiban menghargai pembicara lain.',
+                targetTitle: 'Menyimak Teman yang Berbicara',
+                targetInfo: 'Mendengarkan ide teman sampai selesai tanpa menyela dengan kasar.'
+              },
+              {
+                pairId: 'd2l7_3',
+                sourceMesh: 'clock',
+                targetMesh: 'book',
+                color: '#f59e0b',
+                sourceTitle: 'Ingin Waktu Bermain Cukup',
+                sourceInfo: 'Hak bermain dan beristirahat diperoleh setelah kewajiban belajar diselesaikan.',
+                targetTitle: 'Selesaikan PR Sebelum Bermain',
+                targetInfo: 'Mengerjakan pekerjaan rumah terlebih dahulu agar hati tenang saat bermain sore.'
+              },
+              {
+                pairId: 'd2l7_4',
+                sourceMesh: 'home',
+                targetMesh: 'coin',
+                color: '#10b981',
+                sourceTitle: 'Ingin Fasilitas Air & Listrik',
+                sourceInfo: 'Hak menggunakan air bersih dan listrik diimbangi kewajiban menghemat sumber daya.',
+                targetTitle: 'Tutup Keran Air Setelah Mencuci',
+                targetInfo: 'Memastikan keran air tertutup rapat setelah mencuci tangan agar air tidak terbuang.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'HOTS • Prinsip Keseimbangan Hak & Kewajiban',
+              question: 'Mengapa pelaksanaan kewajiban harus didahulukan atau dijalankan seimbang dengan penuntutan hak?',
+              options: [
+                'Karena jika semua orang hanya menuntut hak tanpa menjalankan kewajiban, ketertiban dan hak orang lain akan terganggu',
+                'Karena anak-anak tidak memiliki hak sama sekali sampai dewasa',
+                'Karena kewajiban hanya berlaku di sekolah saja dan tidak di rumah',
+                'Agar mendapatkan hadiah uang dari ketua kelas setiap hari'
+              ],
+              correctIndex: 0,
+              explanation: 'Analisis yang tajam! Hak dan kewajiban bagaikan dua sisi mata uang yang tidak dapat dipisahkan demi keharmonisan bersama.'
+            }
+          },
+          {
+            id: 'd2_l8',
+            doorId: 2,
+            num: 8,
+            title: 'Dampak Pelanggaran Aturan',
+            difficulty: 'Level 8 • Sulit+',
+            obstacles: [
+              { rx: 0.35, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Zona Tertib' },
+              { rx: 0.65, ry: 0.52, rw: 0.12, rh: 0.065, label: 'Zona Aman' }
+            ],
+            pairs: [
+              {
+                pairId: 'd2l8_1',
+                sourceMesh: 'stop',
+                targetMesh: 'scales',
+                color: '#ef4444',
+                sourceTitle: 'Menyontek Saat Ujian SAS',
+                sourceInfo: 'Melanggar aturan kejujuran akademik merugikan diri sendiri dan tidak adil bagi teman.',
+                targetTitle: 'Nilai Tidak Sah & Hilang Kepercayaan',
+                targetInfo: 'Mendapat teguran guru dan tidak mengetahui kemampuan belajar diri sendiri yang sebenarnya.'
+              },
+              {
+                pairId: 'd2l8_2',
+                sourceMesh: 'clock',
+                targetMesh: 'school',
+                color: '#f97316',
+                sourceTitle: 'Sering Datang Terlambat',
+                sourceInfo: 'Tidak mematuhi jadwal masuk sekolah mengganggu jalannya pelajaran di kelas.',
+                targetTitle: 'Tertinggal Penjelasan Awal Guru',
+                targetInfo: 'Kesulitan memahami materi pelajaran dan mengganggu konsentrasi teman sekelas.'
+              },
+              {
+                pairId: 'd2l8_3',
+                sourceMesh: 'broom',
+                targetMesh: 'heart',
+                color: '#0284c7',
+                sourceTitle: 'Mengabaikan Piket Kelas',
+                sourceInfo: 'Lalai menjalankan kewajiban piket membuat ruang kelas kotor dan berdebu.',
+                targetTitle: 'Kelas Pengap & Tidak Nyaman',
+                targetInfo: 'Seluruh teman sekelas terganggu kesehatannya karena debu dan sampah menumpuk.'
+              },
+              {
+                pairId: 'd2l8_4',
+                sourceMesh: 'bow',
+                targetMesh: 'handshake',
+                color: '#8b5cf6',
+                sourceTitle: 'Berkata Kasar kepada Teman',
+                sourceInfo: 'Melanggar norma kesopanan menyakiti perasaan dan merusak persahabatan.',
+                targetTitle: 'Dijauhi Teman & Timbul Pertengkaran',
+                targetInfo: 'Suasana bermain menjadi tidak rukun dan menimbulkan perselisihan di sekolah.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'HOTS • Studi Kasus Konsekuensi Norma',
+              question: 'Jika ada seorang murid yang melanggar aturan lalu lintas dengan menyeberang jalan raya di depan sekolah sambil berlari tanpa melihat kanan-kiri, dampak paling berbahaya adalah...',
+              options: [
+                'Membahayakan keselamatan diri sendiri dan pengendara lain di jalan raya',
+                'Membuat sepatu menjadi lebih cepat bersih',
+                'Mendapatkan pujian dari petugas penjaga sekolah',
+                'Membuat jalan raya menjadi bebas hambatan'
+              ],
+              correctIndex: 0,
+              explanation: 'Tepat! Aturan lalu lintas dibuat untuk melindungi keselamatan nyawa semua pengguna jalan.'
+            }
+          },
+          {
+            id: 'd2_l9',
+            doorId: 2,
+            num: 9,
+            title: 'Master Konstitusi & Harmoni Anak',
+            difficulty: 'Level 9 • Master SAS',
+            obstacles: [
+              { rx: 0.36, ry: 0.52, rw: 0.11, rh: 0.06, label: 'Pilar 1' },
+              { rx: 0.64, ry: 0.52, rw: 0.11, rh: 0.06, label: 'Pilar 2' }
+            ],
+            pairs: [
+              {
+                pairId: 'd2l9_1',
+                sourceMesh: 'rulebook',
+                targetMesh: 'school',
+                color: '#0284c7',
+                sourceTitle: 'Aturan Tertulis Sekolah',
+                sourceInfo: 'Pedoman resmi tata tertib yang berlaku bagi seluruh murid, guru, dan staf sekolah.',
+                targetTitle: 'Disiplin Upacara & Tata Tertib',
+                targetInfo: 'Mengikuti upacara bendera hari Senin dengan khidmat dan berpakaian lengkap.'
+              },
+              {
+                pairId: 'd2l9_2',
+                sourceMesh: 'bow',
+                targetMesh: 'home',
+                color: '#8b5cf6',
+                sourceTitle: 'Norma Adab Keluarga & Budaya',
+                sourceInfo: 'Kebiasaan luhur menghormati orang tua dan bertutur santun dalam keseharian.',
+                targetTitle: 'Sopan Santun & Andhap Asor',
+                targetInfo: 'Membiasakan ucapan terima kasih, maaf, dan tolong di rumah maupun sekolah.'
+              },
+              {
+                pairId: 'd2l9_3',
+                sourceMesh: 'book',
+                targetMesh: 'star',
+                color: '#f59e0b',
+                sourceTitle: 'Hak Pendidikan & Pengembangan Diri',
+                sourceInfo: 'Setiap anak Indonesia berhak belajar, berkarya, dan mengembangkan bakatnya.',
+                targetTitle: 'Aktif Bertanya & Berkarya',
+                targetInfo: 'Mengikuti kegiatan belajar dan ekstrakurikuler dengan percaya diri.'
+              },
+              {
+                pairId: 'd2l9_4',
+                sourceMesh: 'broom',
+                targetMesh: 'tree',
+                color: '#10b981',
+                sourceTitle: 'Kewajiban Menjaga Lingkungan',
+                sourceInfo: 'Tanggung jawab bersama merawat kelestarian alam dan kebersihan fasilitas umum.',
+                targetTitle: 'Kerja Bakti "Ro-Ro" & Hijaukan Sekolah',
+                targetInfo: 'Menjaga kebersihan taman sekolah dan lingkungan sekitar tempat tinggal.'
+              },
+              {
+                pairId: 'd2l9_5',
+                sourceMesh: 'scales',
+                targetMesh: 'handshake',
+                color: '#ec4899',
+                sourceTitle: 'Keseimbangan Hak & Kewajiban',
+                sourceInfo: 'Harmoni sosial terwujud ketika hak pribadi selaras dengan tanggung jawab sosial.',
+                targetTitle: 'Warga Kelas 4 yang Bertanggung Jawab',
+                targetInfo: 'Menjalankan kewajiban dengan ikhlas sehingga hak semua teman terpenuhi.'
+              }
+            ],
+            valveQuestion: {
+              levelTag: 'HOTS • Evaluasi Akhir Bab 2',
+              question: 'Di kelas 4 diadakan pemilihan jadwal piket dan aturan penggunaan pojok baca melalui musyawarah. Setelah disepakati bersama, aturan tersebut wajib ditaati oleh...',
+              options: [
+                'Seluruh murid kelas 4 tanpa terkecuali dengan penuh tanggung jawab',
+                'Hanya ketua kelas dan wakil ketua kelas saja',
+                'Murid yang kebetulan setuju saat pemungutan suara saja',
+                'Murid yang duduk di barisan paling depan saja'
+              ],
+              correctIndex: 0,
+              explanation: 'Luar biasa! Kesepakatan yang diputuskan bersama mengikat dan wajib dilaksanakan oleh seluruh anggota kelas. Pintu 2 Tuntas, Pintu Proyek terbuka!'
+            }
+          }
+        ]
+      }
+    ];
+
+    /**
+     * 3. INDEXEDDB PENYIMPANAN VIDEO KARYA MURID + AUTO-KOMPRESI
+     */
+    const DB_NAME = 'PipaHarmoniVideoDB';
+    const DB_STORE = 'studentVideos';
+
+    function openVideoDB() {
+      return new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(DB_STORE)) {
+              db.createObjectStore(DB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function saveVideoRecordToDB(videoRecord) {
+      try {
+        const db = await openVideoDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(videoRecord);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function getAllVideosFromDB() {
+      try {
+        const db = await openVideoDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const req = tx.objectStore(DB_STORE).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function clearAllVideosDB() {
+      try {
+        const db = await openVideoDB();
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).clear();
+      } catch (e) {}
+    }
+
+    async function compressVideoWithQualityPreserved(file, onProgress) {
+      return new Promise(resolve => {
+        const rawUrl = URL.createObjectURL(file);
+        const video = document.createElement('video');
+        video.src = rawUrl;
+        video.muted = true;
+        video.playsInline = true;
+
+        video.onloadedmetadata = async () => {
+          const duration = Math.min(video.duration || 30, 62);
+          if (file.size < 2.5 * 1024 * 1024 || typeof MediaRecorder === 'undefined') {
+            onProgress(100);
+            URL.revokeObjectURL(rawUrl);
+            resolve({
+              blob: file,
+              durationSec: Math.round(video.duration || 35),
+              originalSize: file.size,
+              compressedSize: file.size
+            });
+            return;
+          }
+
+          const maxSide = 720;
+          let targetW = video.videoWidth || 640;
+          let targetH = video.videoHeight || 480;
+          if (Math.max(targetW, targetH) > maxSide) {
+            const scale = maxSide / Math.max(targetW, targetH);
+            targetW = Math.round((targetW * scale) / 2) * 2;
+            targetH = Math.round((targetH * scale) / 2) * 2;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const cctx = canvas.getContext('2d');
+
+          const mimeCandidates = [
+            'video/webm;codecs=vp9',
+            'video/webm;codecs=vp8',
+            'video/webm'
+          ];
+          const chosenMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+
+          if (!chosenMime) {
+            onProgress(100);
+            URL.revokeObjectURL(rawUrl);
+            resolve({
+              blob: file,
+              durationSec: Math.round(video.duration || 35),
+              originalSize: file.size,
+              compressedSize: file.size
+            });
+            return;
+          }
+
+          const stream = canvas.captureStream(24);
+          try {
+            const vidStream = video.captureStream ? video.captureStream() : null;
+            if (vidStream && vidStream.getAudioTracks().length > 0) {
+              vidStream.getAudioTracks().forEach(track => stream.addTrack(track));
+            }
+          } catch (e) {}
+
+          const recorder = new MediaRecorder(stream, {
+            mimeType: chosenMime,
+            videoBitsPerSecond: 850000
+          });
+
+          const chunks = [];
+          recorder.ondataavailable = ev => {
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+          };
+
+          recorder.onstop = () => {
+            const outBlob = new Blob(chunks, { type: chosenMime });
+            const finalBlob = outBlob.size > 0 && outBlob.size < file.size ? outBlob : file;
+            URL.revokeObjectURL(rawUrl);
+            onProgress(100);
+            resolve({
+              blob: finalBlob,
+              durationSec: Math.round(duration),
+              originalSize: file.size,
+              compressedSize: finalBlob.size
+            });
+          };
+
+          recorder.start(250);
+          video.currentTime = 0;
+          await video.play().catch(() => {});
+
+          const drawFrame = () => {
+            if (video.paused || video.ended || video.currentTime >= duration) {
+              if (recorder.state !== 'inactive') recorder.stop();
+              return;
+            }
+            cctx.drawImage(video, 0, 0, targetW, targetH);
+            const pct = Math.min(98, Math.round((video.currentTime / duration) * 100));
+            onProgress(pct);
+            requestAnimationFrame(drawFrame);
+          };
+          drawFrame();
+        };
+
+        video.onerror = () => {
+          URL.revokeObjectURL(rawUrl);
+          onProgress(100);
+          resolve({
+            blob: file,
+            durationSec: 30,
+            originalSize: file.size,
+            compressedSize: file.size
+          });
+        };
+      });
+    }
+
+    /**
+     * 4. STATE MANAJEMEN & STORAGE (LOCALSTORAGE)
+     */
+    const STORAGE_KEY = 'pipa_harmoni_pancasila_v3';
+
+    const DEFAULT_RECORDS = [
+      { name: 'Aisyah Putri Ramadhani', className: '4A', score: 5450, door1Done: 6, door2Done: 9, projectDone: true, accuracy: 96, completedAt: '02/12/2026 07:42' },
+      { name: 'M. Rayyan Al-Fatih', className: '4B', score: 5120, door1Done: 6, door2Done: 9, projectDone: true, accuracy: 92, completedAt: '02/12/2026 07:48' },
+      { name: 'Nabila Zahra Oktaviani', className: '4C', score: 3890, door1Done: 6, door2Done: 5, projectDone: false, accuracy: 89, completedAt: '02/12/2026 07:53' },
+      { name: 'Keenan Bagas Pratama', className: '4A', score: 2150, door1Done: 6, door2Done: 0, projectDone: false, accuracy: 86, completedAt: '02/12/2026 07:58' }
+    ];
+
+    let appState = {
+      playerName: '',
+      playerClass: '',
+      completedLayoutIds: [],
+      layoutScores: {},
+      projectSubmitted: false,
+      totalAttempts: 0,
+      correctAttempts: 0,
+      activeDoorId: 1,
+      currentLayoutId: 'd1_l1',
+      hintsLeft: 2
+    };
+
+    function getAllLayoutsFlat() {
+      return [...DOORS_DATA[0].layouts, ...DOORS_DATA[1].layouts];
+    }
+
+    function isDoor1Completed() {
+      return DOORS_DATA[0].layouts.every(l => appState.completedLayoutIds.includes(l.id));
+    }
+
+    function isDoor2Completed() {
+      return DOORS_DATA[1].layouts.every(l => appState.completedLayoutIds.includes(l.id));
+    }
+
+    function isLayoutUnlocked(layoutObj) {
+      if (layoutObj.doorId === 1) {
+        if (layoutObj.num === 1) return true;
+        const prev = DOORS_DATA[0].layouts[layoutObj.num - 2];
+        return appState.completedLayoutIds.includes(prev.id);
+      } else {
+        if (!isDoor1Completed()) return false;
+        if (layoutObj.num === 1) return true;
+        const prev = DOORS_DATA[1].layouts[layoutObj.num - 2];
+        return appState.completedLayoutIds.includes(prev.id);
+      }
+    }
+
+    function loadLeaderboardData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_RECORDS));
+          return [...DEFAULT_RECORDS];
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return [...DEFAULT_RECORDS];
+      }
+    }
+
+    function savePlayerRecord() {
+      if (!appState.playerName || !appState.playerClass) return;
+      const records = loadLeaderboardData();
+      const totalScore = getTotalScore();
+      const accuracy = appState.totalAttempts > 0
+        ? Math.min(100, Math.round((appState.correctAttempts / appState.totalAttempts) * 100))
+        : 100;
+      const now = new Date();
+      const timeStr = now.toLocaleDateString('id-ID') + ' ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+      const d1Count = DOORS_DATA[0].layouts.filter(l => appState.completedLayoutIds.includes(l.id)).length;
+      const d2Count = DOORS_DATA[1].layouts.filter(l => appState.completedLayoutIds.includes(l.id)).length;
+
+      const existingIdx = records.findIndex(
+        r => r.name.toLowerCase() === appState.playerName.toLowerCase() && r.className === appState.playerClass
+      );
+
+      const entry = {
+        name: appState.playerName,
+        className: appState.playerClass,
+        score: totalScore,
+        door1Done: d1Count,
+        door2Done: d2Count,
+        projectDone: appState.projectSubmitted,
+        accuracy: accuracy,
+        completedAt: timeStr
+      };
+
+      if (existingIdx >= 0) {
+        records[existingIdx] = entry;
+      } else {
+        records.push(entry);
+      }
+
+      records.sort((a, b) => b.score - a.score);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {}
+    }
+
+    function getTotalScore() {
+      const layoutSum = Object.values(appState.layoutScores).reduce((acc, v) => acc + v, 0);
+      return layoutSum + (appState.projectSubmitted ? 500 : 0);
+    }
+
+    /**
+     * 5. LOGIN & NAVIGASI SCREEN
+     */
+    function selectClass(cls) {
+      audioEngine.init();
+      audioEngine.playTone(660, 'sine', 0.1, 0.1);
+      appState.playerClass = cls;
+      document.querySelectorAll('.class-btn').forEach(btn => {
+        const active = btn.dataset.class === cls;
+        btn.classList.toggle('bg-amber-500', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('border-amber-600', active);
+        btn.classList.toggle('bg-white', !active);
+        btn.classList.toggle('text-slate-700', !active);
+        btn.classList.toggle('border-slate-200', !active);
+      });
+    }
+
+    function startMission() {
+      audioEngine.init();
+      const nameVal = document.getElementById('inputStudentName').value.trim();
+      const errEl = document.getElementById('loginError');
+
+      if (!nameVal) {
+        errEl.textContent = '⚠️ Isi Nama Kamu terlebih dahulu sebelum memasuki gerbang misi ya!';
+        errEl.classList.remove('hidden');
+        audioEngine.playConnectWrong();
+        return;
+      }
+      if (!appState.playerClass) {
+        errEl.textContent = '⚠️ Pilih Kelas Kamu (4A, 4B, atau 4C) terlebih dahulu ya!';
+        errEl.classList.remove('hidden');
+        audioEngine.playConnectWrong();
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      appState.playerName = nameVal;
+      audioEngine.playConnectSuccess();
+      audioEngine.startBgm();
+
+      showScreen('screenMap');
+      backToDoorsHub();
+    }
+
+    function showScreen(screenId) {
+      ['screenLogin', 'screenMap', 'screenGame', 'screenCertificate'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+
+      const inGameplay = screenId === 'screenGame';
+      document.getElementById('drawCanvas').classList.toggle('hidden', !inGameplay);
+      document.getElementById('nodeOverlay').classList.toggle('hidden', !inGameplay);
+
+      if (threeController) {
+        if (screenId === 'screenLogin') {
+          threeController.setSceneMode('login');
+        } else if (screenId === 'screenMap') {
+          threeController.setSceneMode('doors');
+        } else if (screenId === 'screenGame') {
+          threeController.setSceneMode('gameplay');
+        } else {
+          threeController.setSceneMode('ambient');
+        }
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    /**
+     * 6. PETA 3 PINTU PORTAL 3D (TANPA TEKS "BAB", BERSIH & TERKUNCI BERURUTAN)
+     */
+    function backToDoorsHub() {
+      document.getElementById('doorsHubView').classList.remove('hidden');
+      document.getElementById('doorLayoutsView').classList.add('hidden');
+      document.getElementById('doorProjectView').classList.add('hidden');
+      document.getElementById('doorLockToast').classList.add('hidden');
+      if (threeController) threeController.setSceneMode('doors');
+      renderThreeDoorsHub();
+    }
+
+    function renderThreeDoorsHub() {
+      document.getElementById('mapPlayerLabel').textContent = `${appState.playerName} • Kelas ${appState.playerClass}`;
+      document.getElementById('mapTotalScore').textContent = getTotalScore();
+
+      const d1DoneCount = DOORS_DATA[0].layouts.filter(l => appState.completedLayoutIds.includes(l.id)).length;
+      const d2DoneCount = DOORS_DATA[1].layouts.filter(l => appState.completedLayoutIds.includes(l.id)).length;
+      const door1Unlocked = true;
+      const door2Unlocked = isDoor1Completed();
+      const door3Unlocked = isDoor1Completed() && isDoor2Completed();
+
+      const doorsConfig = [
+        {
+          id: 1,
+          title: 'PANCASILA',
+          desc: 'Makna sila 1–5, keteladanan tokoh perumus & penerapan sehari-hari',
+          progressText: `${d1DoneCount} / 6 Layout Selesai`,
+          unlocked: door1Unlocked,
+          completed: door2Unlocked,
+          accent: 'from-amber-500 to-orange-500',
+          border: 'border-amber-300',
+          lockReason: ''
+        },
+        {
+          id: 2,
+          title: 'ATURAN, HAK & KEWAJIBAN',
+          desc: 'Norma tertulis & tidak tertulis serta keseimbangan hak-kewajiban anak',
+          progressText: `${d2DoneCount} / 9 Layout Selesai`,
+          unlocked: door2Unlocked,
+          completed: door3Unlocked,
+          accent: 'from-sky-500 to-indigo-600',
+          border: 'border-sky-300',
+          lockReason: '🔒 Selesaikan 6 layout di pintu PANCASILA terlebih dahulu untuk membuka pintu ini!'
+        },
+        {
+          id: 3,
+          title: 'PROYEK',
+          desc: 'Rekam & unggah video pernyataan komitmen singkat (30 detik – 1 menit)',
+          progressText: appState.projectSubmitted ? 'Video Terunggah ✅' : '1 Video Komitmen',
+          unlocked: door3Unlocked,
+          completed: appState.projectSubmitted,
+          accent: 'from-rose-500 to-pink-600',
+          border: 'border-rose-300',
+          lockReason: '🔒 Selesaikan seluruh layout di pintu pertama dan kedua untuk membuka pintu PROYEK!'
+        }
+      ];
+
+      const grid = document.getElementById('threeDoorsGrid');
+      grid.innerHTML = '';
+
+      doorsConfig.forEach(d => {
+        const card = document.createElement('div');
+        card.className = `clay-glass rounded-3xl p-4 sm:p-5 flex flex-col justify-between text-center border-2 ${d.border} transition-all ${
+          d.unlocked ? 'opacity-100 hover:-translate-y-1 cursor-pointer' : 'opacity-75 grayscale cursor-not-allowed'
+        }`;
+
+        card.innerHTML = `
+          <div>
+            <div id="door3dAnchor_${d.id}" class="w-full h-36 sm:h-40 mx-auto mb-2 flex items-end justify-center"></div>
+
+            <h3 class="font-display text-lg sm:text-xl font-bold text-slate-900 tracking-wide">
+              ${d.title}
+            </h3>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed min-h-[34px]">
+              ${d.desc}
+            </p>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-200/80">
+            <div class="text-[11px] font-extrabold ${d.completed ? 'text-emerald-600' : 'text-slate-500'} mb-2">
+              ${d.unlocked ? d.progressText : '🔒 Selesaikan Pintu Sebelumnya'}
+            </div>
+            <button type="button" ${!d.unlocked ? 'disabled' : ''}
+              class="clay-btn w-full py-2.5 rounded-2xl font-display font-bold text-xs sm:text-sm ${
+                d.completed
+                  ? 'bg-emerald-500 text-white'
+                  : d.unlocked
+                  ? `bg-gradient-to-r ${d.accent} text-white`
+                  : 'bg-slate-300 text-slate-500'
+              }">
+              ${d.completed ? '✨ Buka Kembali' : d.unlocked ? '🚪 Buka Pintu' : '🔒 Terkunci'}
+            </button>
+          </div>
+        `;
+
+        if (d.unlocked) {
+          card.onclick = () => openDoor(d.id);
+        } else {
+          card.onclick = () => {
+            audioEngine.playBlocked();
+            const toast = document.getElementById('doorLockToast');
+            toast.textContent = d.lockReason;
+            toast.classList.remove('hidden');
+          };
+        }
+        grid.appendChild(card);
+      });
+
+      requestAnimationFrame(() => {
+        if (threeController) {
+          threeController.syncThreeDoors(doorsConfig);
+        }
+      });
+
+      const allComplete = door1Unlocked && door2Unlocked && door3Unlocked && appState.projectSubmitted;
+      document.getElementById('mapCertificateBanner').classList.toggle('hidden', !allComplete);
+    }
+
+    function openDoor(doorId) {
+      audioEngine.init();
+      audioEngine.playConnectSuccess();
+      appState.activeDoorId = doorId;
+
+      if (threeController) threeController.setSceneMode('ambient');
+      document.getElementById('doorsHubView').classList.add('hidden');
+
+      if (doorId === 1 || doorId === 2) {
+        document.getElementById('doorLayoutsView').classList.remove('hidden');
+        document.getElementById('doorProjectView').classList.add('hidden');
+        renderDoorLayouts(doorId);
+      } else if (doorId === 3) {
+        document.getElementById('doorLayoutsView').classList.add('hidden');
+        document.getElementById('doorProjectView').classList.remove('hidden');
+      }
+    }
+
+    function renderDoorLayouts(doorId) {
+      const doorObj = DOORS_DATA.find(d => d.doorId === doorId);
+      if (!doorObj) return;
+
+      document.getElementById('doorDetailTitle').textContent = doorObj.cleanTitle;
+      document.getElementById('doorDetailSubtitle').textContent = `${doorObj.subtitle} (${doorObj.layouts.length} Layout)`;
+
+      const grid = document.getElementById('layoutCardsGrid');
+      grid.innerHTML = '';
+
+      doorObj.layouts.forEach(lay => {
+        const unlocked = isLayoutUnlocked(lay);
+        const completed = appState.completedLayoutIds.includes(lay.id);
+        const sc = appState.layoutScores[lay.id] || 0;
+
+        const card = document.createElement('div');
+        card.className = `clay-glass rounded-2xl p-3.5 flex flex-col justify-between transition-all ${
+          unlocked ? 'opacity-100 hover:-translate-y-0.5 cursor-pointer' : 'opacity-65 grayscale cursor-not-allowed'
+        }`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <span class="px-2.5 py-0.5 rounded-lg font-display font-bold text-xs ${
+                completed ? 'bg-emerald-500 text-white' : unlocked ? 'bg-amber-500 text-white' : 'bg-slate-400 text-white'
+              }">
+                Layout ${lay.num}
+              </span>
+              <span class="text-[10px] font-extrabold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                ${lay.difficulty}
+              </span>
+            </div>
+            <h4 class="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+              ${lay.title}
+            </h4>
+            <p class="text-[11px] text-slate-500 font-semibold mt-0.5">
+              ${lay.pairs.length} Pasang Objek 3D + 1 Katup Kasus
+            </p>
+          </div>
+
+          <div class="mt-3 pt-2 border-t border-slate-200/70 flex items-center justify-between">
+            <span class="text-[11px] font-extrabold text-emerald-600">${sc > 0 ? sc + ' pts' : 'Belum dimainkan'}</span>
+            <span class="px-2.5 py-1 rounded-xl text-[11px] font-display font-bold ${
+              completed ? 'bg-emerald-100 text-emerald-800' : unlocked ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-500'
+            }">
+              ${completed ? '✅ Ulangi' : unlocked ? '▶ Mainkan' : '🔒 Terkunci'}
+            </span>
+          </div>
+        `;
+
+        if (unlocked) {
+          card.onclick = () => launchLayout(lay.id);
+        } else {
+          card.onclick = () => audioEngine.playBlocked();
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    function backToCurrentDoorLayouts() {
+      audioEngine.playTone(440, 'sine', 0.1, 0.1);
+      hideObjectInspector();
+      showScreen('screenMap');
+      openDoor(appState.activeDoorId);
+    }
+
+    /**
+     * Handler Unggah & Auto-Kompres Video Komitmen (Pintu 3: PROYEK)
+     */
+    async function handleVideoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const progBox = document.getElementById('compressionProgressBox');
+      const barFill = document.getElementById('compressionBarFill');
+      const pctText = document.getElementById('compressionPercent');
+      const statusLabel = document.getElementById('compressionStatusLabel');
+      const prevBox = document.getElementById('projectPreviewBox');
+
+      progBox.classList.remove('hidden');
+      prevBox.classList.add('hidden');
+      barFill.style.width = '5%';
+      pctText.textContent = '5%';
+      statusLabel.textContent = '⚙️ Mengompres video komitmen secara otomatis tanpa merusak kualitas...';
+
+      const result = await compressVideoWithQualityPreserved(file, pct => {
+        barFill.style.width = pct + '%';
+        pctText.textContent = pct + '%';
+      });
+
+      statusLabel.textContent = '✅ Kompresi selesai! Menyimpan ke Dashboard Guru...';
+
+      const origMB = (result.originalSize / (1024 * 1024)).toFixed(2);
+      const compMB = (result.compressedSize / (1024 * 1024)).toFixed(2);
+      const nowStr = new Date().toLocaleDateString('id-ID') + ' ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+      const videoRecord = {
+        id: `${appState.playerClass}_${appState.playerName.toLowerCase().replace(/\s+/g, '_')}`,
+        studentName: appState.playerName,
+        className: appState.playerClass,
+        blob: result.blob,
+        durationSec: result.durationSec,
+        originalMB: origMB,
+        compressedMB: compMB,
+        uploadedAt: nowStr
+      };
+
+      await saveVideoRecordToDB(videoRecord);
+      appState.projectSubmitted = true;
+      savePlayerRecord();
+
+      const previewUrl = URL.createObjectURL(result.blob);
+      const vidEl = document.getElementById('studentVideoPreview');
+      vidEl.src = previewUrl;
+
+      document.getElementById('projectCompressionSummary').textContent =
+        `✅ Video Tersimpan! Ukuran dioptimalkan dari ${origMB} MB → ${compMB} MB (Kualitas Jernih)`;
+      prevBox.classList.remove('hidden');
+      audioEngine.playFanfare();
+    }
+
+    /**
+     * 7. THREE.JS WEBGL 3D ENGINE (LOGO PINTU, 3 PINTU PORTAL, & OBJEK KECIL TEMATIK)
+     */
+    class ThreeWebGLEngine {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.scene = new THREE.Scene();
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+
+        this.fov = 45;
+        this.camZ = 500;
+        this.camera = new THREE.PerspectiveCamera(this.fov, this.width / this.height, 1, 2000);
+        this.camera.position.set(0, 0, this.camZ);
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas,
+          alpha: true,
+          antialias: true
+        });
+        this.renderer.setSize(this.width, this.height);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+        this.setupLights();
+        this.ambientParticles = [];
+        this.createAmbientParticles();
+
+        this.loginLogoGroup = new THREE.Group();
+        this.doorsGroup = new THREE.Group();
+        this.stageGroup = new THREE.Group();
+        this.scene.add(this.loginLogoGroup, this.doorsGroup, this.stageGroup);
+
+        this.doorMeshes = [];
+        this.nodeMeshes = [];
+        this.obstacleMeshes = [];
+        this.mode = 'login';
+
+        this.buildLogin3DLogo();
+        this.clock = new THREE.Clock();
+        this.animate = this.animate.bind(this);
+        requestAnimationFrame(this.animate);
+      }
+
+      setupLights() {
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xfde68a, 1.15);
+        this.scene.add(hemi);
+
+        const dir1 = new THREE.DirectionalLight(0xffffff, 1.05);
+        dir1.position.set(160, 260, 340);
+        this.scene.add(dir1);
+
+        const dir2 = new THREE.DirectionalLight(0x38bdf8, 0.55);
+        dir2.position.set(-220, -140, 220);
+        this.scene.add(dir2);
+      }
+
+      resize() {
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.camera.aspect = this.width / this.height;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(this.width, this.height);
+        if (this.mode === 'login') {
+          this.updateLoginLogoPosition();
+        }
+      }
+
+      screenToWorld(sx, sy, z = 0) {
+        const vFovRad = (this.fov * Math.PI) / 180;
+        const dist = this.camZ - z;
+        const visHeight = 2 * dist * Math.tan(vFovRad / 2);
+        const visWidth = visHeight * (this.width / this.height);
+
+        const wx = ((sx / this.width) - 0.5) * visWidth;
+        const wy = (0.5 - (sy / this.height)) * visHeight;
+        return new THREE.Vector3(wx, wy, z);
+      }
+
+      createAmbientParticles() {
+        const geo = new THREE.OctahedronGeometry(3.2, 0);
+        const colors = [0xf59e0b, 0x0ea5e9, 0x10b981, 0xf43f5e];
+        for (let i = 0; i < 24; i++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: colors[i % colors.length],
+            roughness: 0.3,
+            metalness: 0.2,
+            transparent: true,
+            opacity: 0.3
+          });
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(
+            (Math.random() - 0.5) * 760,
+            (Math.random() - 0.5) * 460,
+            -90 - Math.random() * 140
+          );
+          this.scene.add(m);
+          this.ambientParticles.push({
+            mesh: m,
+            rotSpeed: 0.5 + Math.random() * 1.1,
+            offset: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      setSceneMode(newMode) {
+        this.mode = newMode;
+        this.loginLogoGroup.visible = newMode === 'login';
+        this.doorsGroup.visible = newMode === 'doors';
+        this.stageGroup.visible = newMode === 'gameplay';
+        if (newMode === 'login') {
+          this.updateLoginLogoPosition();
+        }
+      }
+
+      /**
+       * Membuat Konstruksi Pintu 3D Portal (digunakan di Logo Login & Halaman 3 Pintu)
+       */
+      createDoorAssembly(frameColorHex, panelColorHex, isUnlocked, isCompleted, scaleFactor = 1) {
+        const root = new THREE.Group();
+        const frameMat = new THREE.MeshStandardMaterial({
+          color: frameColorHex,
+          roughness: 0.25,
+          metalness: 0.55
+        });
+        const panelMat = new THREE.MeshStandardMaterial({
+          color: isUnlocked ? panelColorHex : 0x64748b,
+          roughness: 0.35,
+          metalness: 0.25
+        });
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          roughness: 0.2,
+          metalness: 0.75
+        });
+
+        const pillarGeo = new THREE.BoxGeometry(7, 56, 9);
+        const leftPillar = new THREE.Mesh(pillarGeo, frameMat);
+        leftPillar.position.set(-20, 0, 0);
+        const rightPillar = new THREE.Mesh(pillarGeo, frameMat);
+        rightPillar.position.set(20, 0, 0);
+
+        const archGeo = new THREE.TorusGeometry(20, 4.2, 12, 28, Math.PI);
+        const arch = new THREE.Mesh(archGeo, frameMat);
+        arch.position.set(0, 27, 0);
+
+        const threshold = new THREE.Mesh(new THREE.BoxGeometry(50, 5, 12), goldMat);
+        threshold.position.set(0, -29, 0);
+
+        const portalGlow = new THREE.Mesh(
+          new THREE.PlaneGeometry(34, 54),
+          new THREE.MeshBasicMaterial({
+            color: isCompleted ? 0x34d399 : isUnlocked ? 0xfef08a : 0x334155,
+            transparent: true,
+            opacity: isUnlocked ? 0.85 : 0.4
+          })
+        );
+        portalGlow.position.set(0, 0, -2);
+
+        const leftPivot = new THREE.Group();
+        leftPivot.position.set(-16.5, 0, 2);
+        const leftLeaf = new THREE.Mesh(new THREE.BoxGeometry(16, 52, 3), panelMat);
+        leftLeaf.position.set(8, 0, 0);
+        const knobL = new THREE.Mesh(new THREE.SphereGeometry(2, 10, 10), goldMat);
+        knobL.position.set(13.5, 0, 2.2);
+        leftPivot.add(leftLeaf, knobL);
+
+        const rightPivot = new THREE.Group();
+        rightPivot.position.set(16.5, 0, 2);
+        const rightLeaf = new THREE.Mesh(new THREE.BoxGeometry(16, 52, 3), panelMat);
+        rightLeaf.position.set(-8, 0, 0);
+        const knobR = new THREE.Mesh(new THREE.SphereGeometry(2, 10, 10), goldMat);
+        knobR.position.set(-13.5, 0, 2.2);
+        rightPivot.add(rightLeaf, knobR);
+
+        if (isUnlocked) {
+          leftPivot.rotation.y = -0.68;
+          rightPivot.rotation.y = 0.68;
+        }
+
+        let lockMesh = null;
+        if (!isUnlocked) {
+          const lockGroup = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(11, 10, 4), goldMat);
+          const shackle = new THREE.Mesh(new THREE.TorusGeometry(4, 1.3, 8, 20, Math.PI), goldMat);
+          shackle.position.y = 5;
+          lockGroup.add(body, shackle);
+          lockGroup.position.set(0, -1, 6);
+          root.add(lockGroup);
+          lockMesh = lockGroup;
+        }
+
+        root.add(leftPillar, rightPillar, arch, threshold, portalGlow, leftPivot, rightPivot);
+        root.scale.set(scaleFactor, scaleFactor, scaleFactor);
+
+        return { root, leftPivot, rightPivot, lockMesh, isUnlocked };
+      }
+
+      buildLogin3DLogo() {
+        while (this.loginLogoGroup.children.length > 0) {
+          this.loginLogoGroup.remove(this.loginLogoGroup.children[0]);
+        }
+        const doorObj = this.createDoorAssembly(0xd97706, 0x0ea5e9, true, false, 0.92);
+        const starOrb = new THREE.Mesh(
+          new THREE.OctahedronGeometry(9, 0),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.15, metalness: 0.7 })
+        );
+        starOrb.position.set(0, 2, 4);
+        doorObj.root.add(starOrb);
+
+        this.loginLogoCore = {
+          group: doorObj.root,
+          starOrb,
+          leftPivot: doorObj.leftPivot,
+          rightPivot: doorObj.rightPivot
+        };
+        this.loginLogoGroup.add(doorObj.root);
+        this.updateLoginLogoPosition();
+      }
+
+      updateLoginLogoPosition() {
+        const anchor = document.getElementById('loginLogoAnchor');
+        if (!anchor || !this.loginLogoCore) return;
+        const rect = anchor.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const pos = this.screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2, 20);
+          this.loginLogoCore.group.position.copy(pos);
+        }
+      }
+
+      syncThreeDoors(doorsConfig) {
+        while (this.doorsGroup.children.length > 0) {
+          this.doorsGroup.remove(this.doorsGroup.children[0]);
+        }
+        this.doorMeshes = [];
+
+        const palette = [
+          { frame: 0xd97706, panel: 0xf59e0b },
+          { frame: 0x0284c7, panel: 0x38bdf8 },
+          { frame: 0xe11d48, panel: 0xf43f5e }
+        ];
+
+        doorsConfig.forEach((d, idx) => {
+          const anchor = document.getElementById(`door3dAnchor_${d.id}`);
+          if (!anchor) return;
+          const rect = anchor.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2 + 6;
+          const pos = this.screenToWorld(cx, cy, 18);
+
+          const pal = palette[idx % palette.length];
+          const asm = this.createDoorAssembly(pal.frame, pal.panel, d.unlocked, d.completed, 1.25);
+          asm.root.position.copy(pos);
+          this.doorsGroup.add(asm.root);
+
+          this.doorMeshes.push({
+            ...asm,
+            anchorId: `door3dAnchor_${d.id}`,
+            phase: idx * 1.3
+          });
+        });
+      }
+
+      /**
+       * Objek 3D Kecil & Proporsional yang Melambangkan Isi Teksnya
+       */
+      createSymbolicMesh(meshType, colorHex) {
+        const group = new THREE.Group();
+        const mainMat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          roughness: 0.25,
+          metalness: 0.45
+        });
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          roughness: 0.2,
+          metalness: 0.7
+        });
+        const whiteMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.35
+        });
+
+        // Dudukan cincin tipis agar posisi objek terasa mantap & luas di papan
+        const baseRing = new THREE.Mesh(
+          new THREE.TorusGeometry(13.5, 1.4, 10, 28),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.72,
+            roughness: 0.3
+          })
+        );
+        baseRing.rotation.x = Math.PI / 2.6;
+        baseRing.position.y = -9;
+        group.add(baseRing);
+
+        switch (meshType) {
+          case 'star': {
+            const shape = new THREE.Shape();
+            const spikes = 5, outerR = 11, innerR = 5;
+            for (let i = 0; i < spikes * 2; i++) {
+              const r = i % 2 === 0 ? outerR : innerR;
+              const angle = (i * Math.PI) / spikes - Math.PI / 2;
+              if (i === 0) shape.moveTo(Math.cos(angle) * r, Math.sin(angle) * r);
+              else shape.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+            }
+            shape.closePath();
+            const geo = new THREE.ExtrudeGeometry(shape, { depth: 3.5, bevelEnabled: true, bevelThickness: 1, bevelSize: 0.8 });
+            geo.center();
+            group.add(new THREE.Mesh(geo, goldMat));
+            break;
+          }
+          case 'chain': {
+            const link1 = new THREE.Mesh(new THREE.TorusGeometry(6.5, 1.9, 10, 22), goldMat);
+            link1.position.x = -3.8;
+            const link2 = new THREE.Mesh(new THREE.TorusGeometry(6.5, 1.9, 10, 22), mainMat);
+            link2.position.x = 3.8;
+            link2.rotation.x = Math.PI / 2.2;
+            group.add(link1, link2);
+            break;
+          }
+          case 'tree': {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(2, 3, 9, 10), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+            trunk.position.y = -4.5;
+            const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(8.5, 1), mainMat);
+            crown1.position.y = 3.5;
+            const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(6, 1), mainMat);
+            crown2.position.set(4.5, 1.5, 2);
+            group.add(trunk, crown1, crown2);
+            break;
+          }
+          case 'bull': {
+            const head = new THREE.Mesh(new THREE.BoxGeometry(11, 10, 9), mainMat);
+            const hornL = new THREE.Mesh(new THREE.ConeGeometry(2.1, 8, 10), whiteMat);
+            hornL.position.set(-7, 5.5, 0);
+            hornL.rotation.z = 0.65;
+            const hornR = new THREE.Mesh(new THREE.ConeGeometry(2.1, 8, 10), whiteMat);
+            hornR.position.set(7, 5.5, 0);
+            hornR.rotation.z = -0.65;
+            group.add(head, hornL, hornR);
+            break;
+          }
+          case 'rice': {
+            const stalk = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 15, 8), goldMat);
+            stalk.rotation.z = -0.25;
+            const puff1 = new THREE.Mesh(new THREE.SphereGeometry(4.2, 12, 12), whiteMat);
+            puff1.position.set(4, 3, 1);
+            const puff2 = new THREE.Mesh(new THREE.SphereGeometry(3.6, 12, 12), whiteMat);
+            puff2.position.set(4.5, -2.5, -1);
+            group.add(stalk, puff1, puff2);
+            break;
+          }
+          case 'scales': {
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2, 15, 10), goldMat);
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(17, 1.5, 1.5), goldMat);
+            beam.position.y = 5.5;
+            const panL = new THREE.Mesh(new THREE.ConeGeometry(3.8, 3, 12), mainMat);
+            panL.position.set(-7.2, 1, 0);
+            panL.rotation.x = Math.PI;
+            const panR = new THREE.Mesh(new THREE.ConeGeometry(3.8, 3, 12), mainMat);
+            panR.position.set(7.2, 1, 0);
+            panR.rotation.x = Math.PI;
+            group.add(pillar, beam, panL, panR);
+            break;
+          }
+          case 'heart': {
+            const s1 = new THREE.Mesh(new THREE.SphereGeometry(5.2, 14, 14), mainMat);
+            s1.position.set(-3, 2.2, 0);
+            const s2 = new THREE.Mesh(new THREE.SphereGeometry(5.2, 14, 14), mainMat);
+            s2.position.set(3, 2.2, 0);
+            const tip = new THREE.Mesh(new THREE.ConeGeometry(7.6, 10, 14), mainMat);
+            tip.position.set(0, -3.5, 0);
+            tip.rotation.x = Math.PI;
+            group.add(s1, s2, tip);
+            break;
+          }
+          case 'book':
+          case 'rulebook': {
+            const cover = new THREE.Mesh(new THREE.BoxGeometry(12, 15, 3.5), mainMat);
+            const pages = new THREE.Mesh(new THREE.BoxGeometry(10.5, 13.5, 3.8), whiteMat);
+            pages.position.x = 0.6;
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(2, 15.2, 4), goldMat);
+            stripe.position.x = -3.5;
+            group.add(cover, pages, stripe);
+            break;
+          }
+          case 'scroll': {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 14, 14), whiteMat);
+            body.rotation.z = 0.35;
+            const capT = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 2, 14), goldMat);
+            capT.position.set(-2.4, 6.2, 0);
+            capT.rotation.z = 0.35;
+            const capB = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 2, 14), goldMat);
+            capB.position.set(2.4, -6.2, 0);
+            capB.rotation.z = 0.35;
+            group.add(body, capT, capB);
+            break;
+          }
+          case 'flag': {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 18, 8), goldMat);
+            pole.position.x = -5.5;
+            const redTop = new THREE.Mesh(new THREE.BoxGeometry(11, 4.2, 1.2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+            redTop.position.set(0, 5.2, 0);
+            const whiteBot = new THREE.Mesh(new THREE.BoxGeometry(11, 4.2, 1.2), whiteMat);
+            whiteBot.position.set(0, 1.0, 0);
+            group.add(pole, redTop, whiteBot);
+            break;
+          }
+          case 'clock': {
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(8.2, 1.5, 12, 24), mainMat);
+            const face = new THREE.Mesh(new THREE.CylinderGeometry(7.8, 7.8, 1.4, 24), whiteMat);
+            face.rotation.x = Math.PI / 2;
+            const hand1 = new THREE.Mesh(new THREE.BoxGeometry(1, 5, 1.8), goldMat);
+            hand1.position.set(0, 2, 0.4);
+            const hand2 = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 1.8), goldMat);
+            hand2.position.set(1.6, 0, 0.4);
+            group.add(rim, face, hand1, hand2);
+            break;
+          }
+          case 'home':
+          case 'school': {
+            const walls = new THREE.Mesh(new THREE.BoxGeometry(12, 9, 10), whiteMat);
+            walls.position.y = -2.5;
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(9.8, 7, 4), mainMat);
+            roof.position.y = 5.2;
+            roof.rotation.y = Math.PI / 4;
+            group.add(walls, roof);
+            break;
+          }
+          case 'coin': {
+            const coin = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 2.4, 24), goldMat);
+            coin.rotation.x = Math.PI / 2;
+            const core = new THREE.Mesh(new THREE.OctahedronGeometry(4, 0), mainMat);
+            group.add(coin, core);
+            break;
+          }
+          case 'mic': {
+            const head = new THREE.Mesh(new THREE.SphereGeometry(4.8, 14, 14), goldMat);
+            head.position.y = 4.5;
+            const handle = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.6, 9, 12), mainMat);
+            handle.position.y = -2.5;
+            group.add(head, handle);
+            break;
+          }
+          case 'broom': {
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 12, 8), goldMat);
+            stick.position.y = 3.5;
+            stick.rotation.z = -0.25;
+            const bristles = new THREE.Mesh(new THREE.ConeGeometry(5.2, 7, 12), mainMat);
+            bristles.position.set(1.2, -3.5, 0);
+            bristles.rotation.z = -0.25;
+            group.add(stick, bristles);
+            break;
+          }
+          case 'stop': {
+            const oct = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 2.2, 8), mainMat);
+            oct.rotation.x = Math.PI / 2;
+            oct.rotation.y = Math.PI / 8;
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(10, 2.4, 2.6), whiteMat);
+            group.add(oct, bar);
+            break;
+          }
+          default: {
+            const gem = new THREE.Mesh(new THREE.OctahedronGeometry(8.5, 0), mainMat);
+            const halo = new THREE.Mesh(new THREE.TorusGeometry(10.5, 1.1, 8, 22), goldMat);
+            group.add(gem, halo);
+            break;
+          }
+        }
+
+        return group;
+      }
+
+      buildStageNodes(nodesList, obstaclesList) {
+        while (this.stageGroup.children.length > 0) {
+          this.stageGroup.remove(this.stageGroup.children[0]);
+        }
+        this.nodeMeshes = [];
+        this.obstacleMeshes = [];
+
+        nodesList.forEach((node, idx) => {
+          const worldPos = this.screenToWorld(node.x, node.y, 12);
+          const colorHex = new THREE.Color(node.color).getHex();
+          const meshGroup = this.createSymbolicMesh(node.meshType, colorHex);
+          meshGroup.position.copy(worldPos);
+          this.stageGroup.add(meshGroup);
+
+          this.nodeMeshes.push({
+            id: node.id,
+            mesh: meshGroup,
+            baseY: worldPos.y,
+            phase: idx * 0.9
+          });
+        });
+
+        obstaclesList.forEach((obs, idx) => {
+          const cx = obs.rx * this.width;
+          const cy = obs.ry * this.height;
+          const worldPos = this.screenToWorld(cx, cy, 8);
+          const wWorld = (obs.rw * this.width) * 0.72;
+          const hWorld = (obs.rh * this.height) * 0.72;
+
+          const boxGeo = new THREE.BoxGeometry(Math.max(46, wWorld), Math.max(22, hWorld), 14);
+          const boxMat = new THREE.MeshStandardMaterial({
+            color: 0x475569,
+            roughness: 0.35,
+            metalness: 0.45
+          });
+          const block = new THREE.Mesh(boxGeo, boxMat);
+          block.position.copy(worldPos);
+          this.stageGroup.add(block);
+          this.obstacleMeshes.push({ mesh: block, phase: idx * 1.4 });
+        });
+      }
+
+      animate() {
+        requestAnimationFrame(this.animate);
+        const t = this.clock.getElapsedTime();
+
+        // Motion partikel latar
+        this.ambientParticles.forEach(p => {
+          p.mesh.rotation.x += 0.008 * p.rotSpeed;
+          p.mesh.rotation.y += 0.011 * p.rotSpeed;
+          p.mesh.position.y += Math.sin(t * 1.1 + p.offset) * 0.12;
+        });
+
+        // Motion Logo 3D Pintu di halaman Login
+        if (this.mode === 'login' && this.loginLogoCore) {
+          this.updateLoginLogoPosition();
+          this.loginLogoCore.group.rotation.y = Math.sin(t * 1.2) * 0.35;
+          this.loginLogoCore.starOrb.rotation.y = t * 2.2;
+          this.loginLogoCore.starOrb.rotation.x = t * 1.3;
+          this.loginLogoCore.leftPivot.rotation.y = -0.65 + Math.sin(t * 2) * 0.15;
+          this.loginLogoCore.rightPivot.rotation.y = 0.65 - Math.sin(t * 2) * 0.15;
+        }
+
+        // Motion 3 Pintu Portal di halaman Gerbang Misi
+        if (this.mode === 'doors') {
+          this.doorMeshes.forEach(d => {
+            const anchor = document.getElementById(d.anchorId);
+            if (anchor) {
+              const rect = anchor.getBoundingClientRect();
+              const pos = this.screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2 + 6, 18);
+              d.root.position.set(pos.x, pos.y + Math.sin(t * 2.1 + d.phase) * 3.5, pos.z);
+            }
+            d.root.rotation.y = Math.sin(t * 1.1 + d.phase) * 0.22;
+            if (d.isUnlocked) {
+              d.leftPivot.rotation.y = -0.7 + Math.sin(t * 2.2 + d.phase) * 0.14;
+              d.rightPivot.rotation.y = 0.7 - Math.sin(t * 2.2 + d.phase) * 0.14;
+            } else if (d.lockMesh) {
+              d.lockMesh.rotation.z = Math.sin(t * 4 + d.phase) * 0.08;
+            }
+          });
+        }
+
+        // Motion objek 3D kecil tiap node di papan permainan
+        if (this.mode === 'gameplay') {
+          this.nodeMeshes.forEach(n => {
+            n.mesh.rotation.y = t * 1.45 + n.phase;
+            n.mesh.position.y = n.baseY + Math.sin(t * 2.6 + n.phase) * 3.0;
+          });
+          this.obstacleMeshes.forEach(o => {
+            o.mesh.rotation.x = Math.sin(t * 1.5 + o.phase) * 0.08;
+          });
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    /**
+     * 8. FREEHAND DRAW-TO-CONNECT ENGINE + OBJECT INSPECTOR + ANTI-CUTTING
+     */
+    const drawCanvas = document.getElementById('drawCanvas');
+    const drawCtx = drawCanvas.getContext('2d');
+    const nodeOverlay = document.getElementById('nodeOverlay');
+    let threeController = null;
+
+    let gameBoard = {
+      layoutObj: null,
+      nodes: [],          // { id, pairId, role: 'source'|'target', meshType, color, title, info, x, y, connected }
+      obstacles: [],      // { x, y, w, h, label }
+      completedLines: [], // { pairId, points: [{x,y}], color: '#10b981' }
+      wrongLines: [],     // { points: [{x,y}], createdAt }
+      activeStroke: null, // { startNode, points: [{x,y}], lastTickLen }
+      hintPair: null,     // { sourceNode, targetNode, expiresAt }
+      particles: [],      // { x, y, vx, vy, color, life }
+      pointerDownPos: null,
+      didDragMove: false
+    };
+
+    function resizeAllCanvases() {
+      drawCanvas.width = window.innerWidth;
+      drawCanvas.height = window.innerHeight;
+      if (threeController) {
+        threeController.resize();
+      }
+      if (!document.getElementById('screenGame').classList.contains('hidden') && gameBoard.layoutObj) {
+        positionNodesForCurrentViewport();
+      }
+    }
+
+    window.addEventListener('resize', resizeAllCanvases);
+
+    function hideObjectInspector() {
+      document.getElementById('objectInspectorCard').classList.add('hidden');
+    }
+
+    function showObjectInspector(node) {
+      audioEngine.playTapInspect();
+      const card = document.getElementById('objectInspectorCard');
+      document.getElementById('inspectorIcon').textContent = MESH_EMOJIS[node.meshType] || '✨';
+      const badge = document.getElementById('inspectorRoleBadge');
+      if (node.role === 'source') {
+        badge.textContent = 'Objek Konsep';
+        badge.className = 'px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase';
+      } else {
+        badge.textContent = 'Contoh Penerapan';
+        badge.className = 'px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[10px] font-extrabold uppercase';
+      }
+      document.getElementById('inspectorTitle').textContent = node.title;
+      document.getElementById('inspectorBody').textContent = node.info;
+      card.classList.remove('hidden');
+    }
+
+    function setGameToast(msg, tone = 'neutral') {
+      const el = document.getElementById('gameFeedbackToast');
+      el.textContent = msg;
+      el.className = 'clay-glass px-4 py-1.5 rounded-2xl text-[11px] sm:text-xs font-bold text-center max-w-lg transition-all duration-200 shadow ';
+      if (tone === 'success') {
+        el.className += 'border-emerald-400 bg-emerald-50/95 text-emerald-800';
+      } else if (tone === 'error') {
+        el.className += 'border-rose-400 bg-rose-50/95 text-rose-800';
+      } else {
+        el.className += 'border-white text-slate-800';
+      }
+    }
+
+    function launchLayout(layoutId) {
+      const allLayouts = getAllLayoutsFlat();
+      const lay = allLayouts.find(l => l.id === layoutId);
+      if (!lay) return;
+
+      appState.currentLayoutId = layoutId;
+      appState.activeDoorId = lay.doorId;
+      appState.hintsLeft = 2;
+
+      gameBoard.layoutObj = lay;
+      gameBoard.completedLines = [];
+      gameBoard.wrongLines = [];
+      gameBoard.activeStroke = null;
+      gameBoard.hintPair = null;
+      gameBoard.particles = [];
+
+      // Acak urutan target bawah secara deterministik-acak agar menantang namun tetap 100% bisa dihubungkan tanpa berpotongan
+      const count = lay.pairs.length;
+      const targetOrder = lay.pairs.map((_, i) => i);
+      for (let i = targetOrder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [targetOrder[i], targetOrder[j]] = [targetOrder[j], targetOrder[i]];
+      }
+
+      gameBoard.nodes = [];
+      lay.pairs.forEach((p, idx) => {
+        gameBoard.nodes.push({
+          id: `src_${p.pairId}`,
+          pairId: p.pairId,
+          role: 'source',
+          slotIndex: idx,
+          totalSlots: count,
+          meshType: p.sourceMesh,
+          color: p.color,
+          title: p.sourceTitle,
+          info: p.sourceInfo,
+          x: 0,
+          y: 0,
+          connected: false
+        });
+      });
+
+      targetOrder.forEach((pairIdx, slotIdx) => {
+        const p = lay.pairs[pairIdx];
+        gameBoard.nodes.push({
+          id: `tgt_${p.pairId}`,
+          pairId: p.pairId,
+          role: 'target',
+          slotIndex: slotIdx,
+          totalSlots: count,
+          meshType: p.targetMesh,
+          color: p.color,
+          title: p.targetTitle,
+          info: p.targetInfo,
+          x: 0,
+          y: 0,
+          connected: false
+        });
+      });
+
+      document.getElementById('hudStageBadge').textContent = `Pintu ${lay.doorId} • Layout ${lay.num}`;
+      document.getElementById('hudDifficultyBadge').textContent = `${lay.difficulty} • ${count} Pasang`;
+      document.getElementById('hintCount').textContent = appState.hintsLeft;
+      updateGameplayHudStats();
+      hideObjectInspector();
+      setGameToast('Ketuk objek 3D kecil untuk membaca keterangannya, lalu tarik garis penghubung tanpa memotong jalur lain!');
+
+      showScreen('screenGame');
+      resizeAllCanvases();
+      positionNodesForCurrentViewport();
+    }
+
+    function positionNodesForCurrentViewport() {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const topY = Math.max(138, H * 0.25);
+      const botY = Math.min(H - 96, H * 0.81);
+      const marginX = Math.max(54, W * 0.13);
+      const usableW = Math.max(180, W - marginX * 2);
+
+      gameBoard.nodes.forEach(n => {
+        const frac = n.totalSlots === 1 ? 0.5 : n.slotIndex / (n.totalSlots - 1);
+        n.x = marginX + frac * usableW;
+        n.y = n.role === 'source' ? topY : botY;
+      });
+
+      gameBoard.obstacles = (gameBoard.layoutObj.obstacles || []).map(o => ({
+        x: o.rx * W,
+        y: o.ry * H,
+        w: Math.max(76, o.rw * W),
+        h: Math.max(30, o.rh * H),
+        label: o.label
+      }));
+
+      if (threeController) {
+        threeController.buildStageNodes(gameBoard.nodes, gameBoard.layoutObj.obstacles || []);
+      }
+
+      renderNodeMarkersOverlay();
+    }
+
+    function renderNodeMarkersOverlay() {
+      nodeOverlay.innerHTML = '';
+      gameBoard.nodes.forEach(n => {
+        const marker = document.createElement('div');
+        marker.id = `marker_${n.id}`;
+        marker.style.left = `${n.x}px`;
+        marker.style.top = `${n.y}px`;
+        marker.style.transform = 'translate(-50%, -50%)';
+        marker.className = 'absolute flex flex-col items-center pointer-events-none';
+
+        const ringColor = n.connected ? '#10b981' : n.color;
+        const badgeText = n.role === 'source' ? 'KONSEP' : 'PENERAPAN';
+
+        marker.innerHTML = `
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 flex items-center justify-center relative"
+            style="border-color: ${ringColor}; background: radial-gradient(circle, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.08) 70%);">
+            ${!n.connected ? `<div class="node-pulse absolute inset-0 rounded-full border-2" style="border-color:${ringColor}; left:50%; top:50%; width:100%; height:100%;"></div>` : ''}
+            ${n.connected ? `<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow">✓</span>` : ''}
+          </div>
+          <span class="mt-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider bg-white/90 border border-slate-200 text-slate-700 shadow-sm">
+            ${badgeText}
+          </span>
+        `;
+        nodeOverlay.appendChild(marker);
+      });
+    }
+
+    function updateGameplayHudStats() {
+      const totalPairs = gameBoard.layoutObj ? gameBoard.layoutObj.pairs.length : 0;
+      const donePairs = gameBoard.completedLines.length;
+      document.getElementById('hudProgressCount').textContent = `${donePairs}/${totalPairs}`;
+      document.getElementById('hudScore').textContent = getTotalScore();
+    }
+
+    /**
+     * Geometri Anti-Potong Garis & Rintangan
+     */
+    function ccw(A, B, C) {
+      return (C.y - A.y) * (B.x - A.x) > (B.y - A.y) * (C.x - A.x);
+    }
+
+    function segmentsIntersect(A, B, C, D) {
+      if (Math.max(A.x, B.x) < Math.min(C.x, D.x) ||
+          Math.max(C.x, D.x) < Math.min(A.x, B.x) ||
+          Math.max(A.y, B.y) < Math.min(C.y, D.y) ||
+          Math.max(C.y, D.y) < Math.min(A.y, B.y)) {
+        return false;
+      }
+      return ccw(A, C, D) !== ccw(B, C, D) && ccw(A, B, C) !== ccw(A, B, D);
+    }
+
+    function segmentHitsObstacle(A, B) {
+      for (const obs of gameBoard.obstacles) {
+        const pad = 6;
+        const left = obs.x - obs.w / 2 - pad;
+        const right = obs.x + obs.w / 2 + pad;
+        const top = obs.y - obs.h / 2 - pad;
+        const bottom = obs.y + obs.h / 2 + pad;
+
+        if (B.x >= left && B.x <= right && B.y >= top && B.y <= bottom) return true;
+
+        const tl = { x: left, y: top };
+        const tr = { x: right, y: top };
+        const br = { x: right, y: bottom };
+        const bl = { x: left, y: bottom };
+        if (
+          segmentsIntersect(A, B, tl, tr) ||
+          segmentsIntersect(A, B, tr, br) ||
+          segmentsIntersect(A, B, br, bl) ||
+          segmentsIntersect(A, B, bl, tl)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function segmentCrossesExistingLines(A, B) {
+      for (const line of gameBoard.completedLines) {
+        const pts = line.points;
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (segmentsIntersect(A, B, pts[i], pts[i + 1])) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function findNodeAtPoint(px, py, radius = 36) {
+      let best = null;
+      let bestDist = radius;
+      for (const n of gameBoard.nodes) {
+        const d = Math.hypot(px - n.x, py - n.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = n;
+        }
+      }
+      return best;
+    }
+
+    function spawnBurstParticles(x, y, color, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 1.6 + Math.random() * 3.4;
+        gameBoard.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color,
+          life: 1.0
+        });
+      }
+    }
+
+    /**
+     * Pointer Events untuk Ketuk Inspeksi Objek & Tarik Garis Bebas
+     */
+    drawCanvas.addEventListener('pointerdown', e => {
+      if (document.getElementById('screenGame').classList.contains('hidden')) return;
+      audioEngine.init();
+      const rect = drawCanvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+
+      gameBoard.pointerDownPos = { x: px, y: py };
+      gameBoard.didDragMove = false;
+
+      const hitNode = findNodeAtPoint(px, py, 38);
+      if (!hitNode) return;
+
+      // Tampilkan keterangan objek langsung saat diketuk/sentuh
+      showObjectInspector(hitNode);
+
+      if (hitNode.connected) {
+        setGameToast('Objek ini sudah terhubung dengan benar! Pilih objek lain yang masih berkedip.', 'neutral');
+        return;
+      }
+
+      drawCanvas.setPointerCapture(e.pointerId);
+      gameBoard.activeStroke = {
+        startNode: hitNode,
+        points: [{ x: hitNode.x, y: hitNode.y }],
+        lastTickLen: 0
+      };
+    });
+
+    drawCanvas.addEventListener('pointermove', e => {
+      if (!gameBoard.activeStroke) return;
+      const rect = drawCanvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+
+      if (gameBoard.pointerDownPos && Math.hypot(px - gameBoard.pointerDownPos.x, py - gameBoard.pointerDownPos.y) > 8) {
+        gameBoard.didDragMove = true;
+      }
+
+      const pts = gameBoard.activeStroke.points;
+      const lastPt = pts[pts.length - 1];
+      const stepDist = Math.hypot(px - lastPt.x, py - lastPt.y);
+
+      if (stepDist < 7) return;
+
+      // Fitur tarik mundur (backtrack) halus jika pengguna menggerakkan jari kembali ke titik sebelumnya
+      if (pts.length >= 3) {
+        const prevPt = pts[pts.length - 2];
+        if (Math.hypot(px - prevPt.x, py - prevPt.y) < stepDist * 0.78) {
+          pts.pop();
+          return;
+        }
+      }
+
+      const nextPt = { x: px, y: py };
+
+      // Cek apakah memotong rintangan atau garis lain yang sudah terpasang
+      if (segmentHitsObstacle(lastPt, nextPt) || segmentCrossesExistingLines(lastPt, nextPt)) {
+        audioEngine.playBlocked();
+        spawnBurstParticles(lastPt.x, lastPt.y, '#ef4444', 5);
+        setGameToast('⛔ Jalur terhalang! Garis tidak boleh memotong garis lain atau rintangan.', 'error');
+        return;
+      }
+
+      pts.push(nextPt);
+      gameBoard.activeStroke.lastTickLen += stepDist;
+      if (gameBoard.activeStroke.lastTickLen >= 42) {
+        audioEngine.playDrawTick(pts.length);
+        gameBoard.activeStroke.lastTickLen = 0;
+      }
+
+      // Auto-snap jika ujung garis sudah menyentuh node tujuan yang berlawanan peran
+      const snapTarget = findNodeAtPoint(px, py, 32);
+      if (snapTarget && snapTarget.id !== gameBoard.activeStroke.startNode.id && snapTarget.role !== gameBoard.activeStroke.startNode.role && !snapTarget.connected) {
+        pts.push({ x: snapTarget.x, y: snapTarget.y });
+        finalizeStrokeConnection(gameBoard.activeStroke.startNode, snapTarget, pts);
+        gameBoard.activeStroke = null;
+      }
+    });
+
+    drawCanvas.addEventListener('pointerup', e => {
+      if (!gameBoard.activeStroke) return;
+      const rect = drawCanvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+
+      const startNode = gameBoard.activeStroke.startNode;
+      const pts = gameBoard.activeStroke.points;
+      const endNode = findNodeAtPoint(px, py, 38);
+
+      if (endNode && endNode.id !== startNode.id && endNode.role !== startNode.role && !endNode.connected) {
+        const lastPt = pts[pts.length - 1];
+        const snapPt = { x: endNode.x, y: endNode.y };
+        if (!segmentHitsObstacle(lastPt, snapPt) && !segmentCrossesExistingLines(lastPt, snapPt)) {
+          pts.push(snapPt);
+          finalizeStrokeConnection(startNode, endNode, pts);
+        } else {
+          audioEngine.playBlocked();
+          setGameToast('⛔ Ujung garis terhalang jalur lain! Cari rute memutar yang kosong.', 'error');
+        }
+      } else if (gameBoard.didDragMove) {
+        setGameToast('Tarik garis sampai menyentuh lingkaran objek pasangan di seberangnya ya!', 'neutral');
+      }
+
+      gameBoard.activeStroke = null;
+    });
+
+    drawCanvas.addEventListener('pointercancel', () => {
+      gameBoard.activeStroke = null;
+    });
+
+    function finalizeStrokeConnection(nodeA, nodeB, points) {
+      appState.totalAttempts++;
+      if (nodeA.pairId === nodeB.pairId) {
+        // PASANGAN BENAR -> GARIS BERUBAH WARNA HIJAU ZAMRUD!
+        appState.correctAttempts++;
+        nodeA.connected = true;
+        nodeB.connected = true;
+        gameBoard.completedLines.push({
+          pairId: nodeA.pairId,
+          points: [...points],
+          color: '#10b981'
+        });
+        gameBoard.hintPair = null;
+
+        audioEngine.playConnectSuccess();
+        spawnBurstParticles(nodeA.x, nodeA.y, '#10b981', 14);
+        spawnBurstParticles(nodeB.x, nodeB.y, '#10b981', 14);
+
+        renderNodeMarkersOverlay();
+        updateGameplayHudStats();
+        setGameToast(`✅ Tepat! "${nodeA.title}" terhubung harmonis dengan "${nodeB.title}"!`, 'success');
+
+        // Cek apakah seluruh pasangan pada layout ini sudah terhubung
+        if (gameBoard.completedLines.length === gameBoard.layoutObj.pairs.length) {
+          setTimeout(() => openValveChallengeModal(), 550);
+        }
+      } else {
+        // PASANGAN SALAH -> GARIS BERUBAH WARNA MERAH & NODE BERGETAR!
+        audioEngine.playConnectWrong();
+        gameBoard.wrongLines.push({
+          points: [...points],
+          createdAt: performance.now()
+        });
+        spawnBurstParticles(nodeB.x, nodeB.y, '#ef4444', 14);
+
+        const wrongMarker = document.getElementById(`marker_${nodeB.id}`);
+        if (wrongMarker) {
+          wrongMarker.classList.remove('shake-node');
+          void wrongMarker.offsetWidth;
+          wrongMarker.classList.add('shake-node');
+        }
+
+        setGameToast(`❌ Kurang tepat! Ketuk objek untuk membaca keterangannya lalu cari pasangan yang sesuai.`, 'error');
+      }
+    }
+
+    function undoLastLine() {
+      if (gameBoard.completedLines.length === 0) {
+        audioEngine.playBlocked();
+        setGameToast('Belum ada garis terhubung yang bisa dihapus.', 'neutral');
+        return;
+      }
+      const removed = gameBoard.completedLines.pop();
+      gameBoard.nodes.forEach(n => {
+        if (n.pairId === removed.pairId) n.connected = false;
+      });
+      audioEngine.playTone(380, 'sine', 0.12, 0.1);
+      renderNodeMarkersOverlay();
+      updateGameplayHudStats();
+      setGameToast('↩️ 1 garis terakhir dihapus. Kamu bisa mengatur ulang rutenya!', 'neutral');
+    }
+
+    function resetCurrentBoard() {
+      gameBoard.completedLines = [];
+      gameBoard.wrongLines = [];
+      gameBoard.activeStroke = null;
+      gameBoard.hintPair = null;
+      gameBoard.nodes.forEach(n => (n.connected = false));
+      audioEngine.playTone(340, 'triangle', 0.14, 0.1);
+      renderNodeMarkersOverlay();
+      updateGameplayHudStats();
+      setGameToast('🔄 Papan dibersihkan! Silakan susun jalur garis yang paling rapi.', 'neutral');
+    }
+
+    function useHint() {
+      if (appState.hintsLeft <= 0) {
+        audioEngine.playBlocked();
+        setGameToast('💡 Kesempatan bantuan pada layout ini sudah habis.', 'error');
+        return;
+      }
+      const unconnectedSource = gameBoard.nodes.find(n => n.role === 'source' && !n.connected);
+      if (!unconnectedSource) return;
+      const matchingTarget = gameBoard.nodes.find(n => n.role === 'target' && n.pairId === unconnectedSource.pairId);
+      if (!matchingTarget) return;
+
+      appState.hintsLeft--;
+      document.getElementById('hintCount').textContent = appState.hintsLeft;
+      gameBoard.hintPair = {
+        sourceNode: unconnectedSource,
+        targetNode: matchingTarget,
+        expiresAt: performance.now() + 4500
+      };
+      showObjectInspector(unconnectedSource);
+      audioEngine.playTone(880, 'sine', 0.2, 0.12);
+      setGameToast(`💡 Petunjuk: Hubungkan "${unconnectedSource.title}" ke "${matchingTarget.title}"!`, 'success');
+    }
+
+    /**
+     * Render Loop 2D Draw Canvas (Garis Hijau Benar, Garis Merah Salah, Rintangan, Partikel)
+     */
+    function renderDrawCanvasLoop(now) {
+      requestAnimationFrame(renderDrawCanvasLoop);
+      if (document.getElementById('screenGame').classList.contains('hidden')) return;
+
+      const W = drawCanvas.width;
+      const H = drawCanvas.height;
+      drawCtx.clearRect(0, 0, W, H);
+
+      // Gambar pilar rintangan jika ada
+      gameBoard.obstacles.forEach(obs => {
+        drawCtx.save();
+        const x = obs.x - obs.w / 2;
+        const y = obs.y - obs.h / 2;
+        drawCtx.fillStyle = 'rgba(51, 65, 85, 0.88)';
+        drawCtx.strokeStyle = '#f59e0b';
+        drawCtx.lineWidth = 2.5;
+        drawCtx.beginPath();
+        if (drawCtx.roundRect) drawCtx.roundRect(x, y, obs.w, obs.h, 12);
+        else drawCtx.rect(x, y, obs.w, obs.h);
+        drawCtx.fill();
+        drawCtx.stroke();
+
+        drawCtx.fillStyle = '#fef3c7';
+        drawCtx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+        drawCtx.textAlign = 'center';
+        drawCtx.textBaseline = 'middle';
+        drawCtx.fillText(`🚧 ${obs.label}`, obs.x, obs.y);
+        drawCtx.restore();
+      });
+
+      // Gambar garis petunjuk bantuan jika aktif
+      if (gameBoard.hintPair) {
+        if (now > gameBoard.hintPair.expiresAt) {
+          gameBoard.hintPair = null;
+        } else {
+          const { sourceNode, targetNode } = gameBoard.hintPair;
+          drawCtx.save();
+          drawCtx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+          drawCtx.lineWidth = 5;
+          drawCtx.setLineDash([10, 8]);
+          drawCtx.lineDashOffset = -now * 0.05;
+          drawCtx.beginPath();
+          drawCtx.moveTo(sourceNode.x, sourceNode.y);
+          drawCtx.lineTo(targetNode.x, targetNode.y);
+          drawCtx.stroke();
+          drawCtx.restore();
+        }
+      }
+
+      // Gambar garis yang sudah terhubung benar (Hijau Zamrud bercahaya)
+      gameBoard.completedLines.forEach(line => {
+        drawSmoothPipe(line.points, '#10b981', '#a7f3d0', now, true);
+      });
+
+      // Gambar garis salah sementara (Merah menyala lalu memudar)
+      gameBoard.wrongLines = gameBoard.wrongLines.filter(wl => {
+        const age = now - wl.createdAt;
+        if (age > 850) return false;
+        const alpha = 1 - age / 850;
+        drawCtx.save();
+        drawCtx.globalAlpha = alpha;
+        drawSmoothPipe(wl.points, '#ef4444', '#fecaca', now, false);
+        drawCtx.restore();
+        return true;
+      });
+
+      // Gambar garis aktif yang sedang digoreskan pengguna (Emas Hangat)
+      if (gameBoard.activeStroke && gameBoard.activeStroke.points.length > 1) {
+        drawSmoothPipe(gameBoard.activeStroke.points, '#f59e0b', '#fef08a', now, true);
+      }
+
+      // Gambar partikel percikan
+      gameBoard.particles = gameBoard.particles.filter(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.035;
+        if (p.life <= 0) return false;
+        drawCtx.save();
+        drawCtx.globalAlpha = p.life;
+        drawCtx.fillStyle = p.color;
+        drawCtx.beginPath();
+        drawCtx.arc(p.x, p.y, 4 * p.life, 0, Math.PI * 2);
+        drawCtx.fill();
+        drawCtx.restore();
+        return true;
+      });
+    }
+
+    function drawSmoothPipe(points, mainColor, coreColor, now, animatedPulse) {
+      if (!points || points.length < 2) return;
+      drawCtx.save();
+      drawCtx.lineCap = 'round';
+      drawCtx.lineJoin = 'round';
+
+      // Outer glow
+      drawCtx.strokeStyle = mainColor;
+      drawCtx.lineWidth = 11;
+      drawCtx.shadowColor = mainColor;
+      drawCtx.shadowBlur = 12;
+      drawCtx.beginPath();
+      drawCtx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) {
+        drawCtx.lineTo(points[i].x, points[i].y);
+      }
+      drawCtx.stroke();
+
+      // Inner luminous stream
+      drawCtx.shadowBlur = 0;
+      drawCtx.strokeStyle = coreColor;
+      drawCtx.lineWidth = 4;
+      if (animatedPulse) {
+        drawCtx.setLineDash([12, 10]);
+        drawCtx.lineDashOffset = -now * 0.06;
+      }
+      drawCtx.beginPath();
+      drawCtx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) {
+        drawCtx.lineTo(points[i].x, points[i].y);
+      }
+      drawCtx.stroke();
+      drawCtx.restore();
+    }
+
+    requestAnimationFrame(renderDrawCanvasLoop);
+
+    /**
+     * 9. MODAL KATUP UJI PEMAHAMAN SAS (VALVE CHALLENGE)
+     */
+    let valveAnsweredCorrectly = false;
+
+    function openValveChallengeModal() {
+      const lay = gameBoard.layoutObj;
+      if (!lay) return;
+      const vq = lay.valveQuestion;
+      valveAnsweredCorrectly = false;
+
+      document.getElementById('valveLevelTag').textContent = vq.levelTag;
+      document.getElementById('valveQuestionText').textContent = vq.question;
+      document.getElementById('valveFeedbackBox').classList.add('hidden');
+      document.getElementById('btnConfirmNextStage').classList.add('hidden');
+
+      const optsContainer = document.getElementById('valveOptionsContainer');
+      optsContainer.innerHTML = '';
+
+      const letters = ['A', 'B', 'C', 'D'];
+      vq.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'valve-opt-btn w-full text-left p-3.5 rounded-2xl bg-white hover:bg-amber-50 border-2 border-slate-200 font-semibold text-xs sm:text-sm text-slate-800 transition flex items-start gap-3';
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-xl bg-slate-100 font-display font-bold text-slate-700 flex items-center justify-center shrink-0">${letters[idx]}</span>
+          <span class="pt-0.5">${optText}</span>
+        `;
+        btn.onclick = () => evaluateValveOption(idx, btn);
+        optsContainer.appendChild(btn);
+      });
+
+      document.getElementById('modalValve').classList.remove('hidden');
+      audioEngine.playFanfare();
+    }
+
+    function evaluateValveOption(selectedIndex, btnEl) {
+      if (valveAnsweredCorrectly) return;
+      const lay = gameBoard.layoutObj;
+      const vq = lay.valveQuestion;
+      const fbBox = document.getElementById('valveFeedbackBox');
+
+      appState.totalAttempts++;
+      if (selectedIndex === vq.correctIndex) {
+        valveAnsweredCorrectly = true;
+        appState.correctAttempts++;
+        audioEngine.playConnectSuccess();
+
+        btnEl.classList.remove('border-slate-200', 'bg-white', 'hover:bg-amber-50');
+        btnEl.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
+
+        fbBox.className = 'mb-4 p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-900 text-xs sm:text-sm font-semibold';
+        fbBox.innerHTML = `✅ <b>Katup Terbuka!</b> ${vq.explanation}`;
+        fbBox.classList.remove('hidden');
+
+        // Hitung & simpan skor layout
+        const earned = 250 + lay.pairs.length * 40 + appState.hintsLeft * 25;
+        if (!appState.completedLayoutIds.includes(lay.id)) {
+          appState.completedLayoutIds.push(lay.id);
+        }
+        appState.layoutScores[lay.id] = Math.max(appState.layoutScores[lay.id] || 0, earned);
+        updateGameplayHudStats();
+        savePlayerRecord();
+
+        // Tentukan label tombol selanjutnya
+        const nextBtn = document.getElementById('btnConfirmNextStage');
+        if (lay.doorId === 1 && lay.num === 6) {
+          nextBtn.textContent = '🎉 Pintu 1 Tuntas! Buka Pintu 2 ➡️';
+        } else if (lay.doorId === 2 && lay.num === 9) {
+          nextBtn.textContent = '🎬 Pintu 2 Tuntas! Buka Pintu PROYEK ➡️';
+        } else {
+          nextBtn.textContent = `Lanjut ke Layout ${lay.num + 1} ➡️`;
+        }
+        nextBtn.classList.remove('hidden');
+      } else {
+        audioEngine.playConnectWrong();
+        btnEl.classList.remove('border-slate-200', 'bg-white');
+        btnEl.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-800');
+
+        fbBox.className = 'mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold';
+        fbBox.textContent = '❌ Belum tepat! Baca kembali studi kasus di atas dengan teliti lalu pilih jawaban yang paling sesuai nilai Pancasila & norma.';
+        fbBox.classList.remove('hidden');
+      }
+    }
+
+    function confirmAdvanceStage() {
+      closeModal('modalValve');
+      hideObjectInspector();
+      const lay = gameBoard.layoutObj;
+      if (!lay) return;
+
+      if (lay.doorId === 1) {
+        if (lay.num < 6) {
+          const nextLay = DOORS_DATA[0].layouts[lay.num];
+          launchLayout(nextLay.id);
+        } else {
+          showScreen('screenMap');
+          backToDoorsHub();
+        }
+      } else if (lay.doorId === 2) {
+        if (lay.num < 9) {
+          const nextLay = DOORS_DATA[1].layouts[lay.num];
+          launchLayout(nextLay.id);
+        } else {
+          showScreen('screenMap');
+          backToDoorsHub();
+        }
+      }
+    }
+
+    /**
+     * 10. MODALS: LEADERBOARD, PROFIL PENGEMBANG, DASHBOARD GURU & SERTIFIKAT
+     */
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.add('hidden');
+    }
+
+    function openLeaderboard() {
+      audioEngine.init();
+      audioEngine.playTone(620, 'sine', 0.1, 0.1);
+      const records = loadLeaderboardData();
+      const tbody = document.getElementById('leaderboardTableBody');
+      tbody.innerHTML = '';
+
+      records.forEach((r, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+        const tr = document.createElement('tr');
+        tr.className = idx === 0 ? 'bg-amber-50/70 font-bold' : '';
+        tr.innerHTML = `
+          <td class="py-2.5 px-2.5 font-display font-bold">${medal}</td>
+          <td class="py-2.5 px-2.5 font-bold text-slate-900">${r.name}</td>
+          <td class="py-2.5 px-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-extrabold">${r.className}</span></td>
+          <td class="py-2.5 px-2.5 text-right font-display font-bold text-emerald-600">${r.score}</td>
+          <td class="py-2.5 px-2.5 text-right font-bold text-slate-600">${r.accuracy}%</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('modalLeaderboard').classList.remove('hidden');
+    }
+
+    function openDeveloperInfo() {
+      audioEngine.init();
+      audioEngine.playTone(680, 'sine', 0.1, 0.1);
+      document.getElementById('modalDeveloper').classList.remove('hidden');
+    }
+
+    function openTeacherAuth() {
+      audioEngine.init();
+      audioEngine.playTone(540, 'sine', 0.1, 0.1);
+      document.getElementById('inputTeacherPin').value = '';
+      document.getElementById('teacherPinError').classList.add('hidden');
+      document.getElementById('modalTeacherAuth').classList.remove('hidden');
+      setTimeout(() => document.getElementById('inputTeacherPin').focus(), 80);
+    }
+
+    function verifyTeacherPin() {
+      const pin = document.getElementById('inputTeacherPin').value.trim();
+      if (pin === '1111' || pin === '5555') {
+        closeModal('modalTeacherAuth');
+        audioEngine.playConnectSuccess();
+        openTeacherDashboard();
+      } else {
+        audioEngine.playConnectWrong();
+        document.getElementById('teacherPinError').classList.remove('hidden');
+      }
+    }
+
+    async function openTeacherDashboard() {
+      const records = loadLeaderboardData();
+      const tbody = document.getElementById('teacherTableBody');
+      tbody.innerHTML = '';
+
+      records.forEach((r, idx) => {
+        const d1 = r.door1Done ?? 0;
+        const d2 = r.door2Done ?? 0;
+        const proj = r.projectDone ? true : false;
+        const grade100 = Math.min(100, Math.round(((d1 + d2) / 15) * 80 + (proj ? 20 : 0)));
+        const tuntas = grade100 >= 75;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-bold">${idx + 1}</td>
+          <td class="py-2.5 px-3 font-extrabold text-slate-900">${r.name}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-xs">${r.className}</span></td>
+          <td class="py-2.5 px-3 font-bold text-amber-700">${d1} / 6</td>
+          <td class="py-2.5 px-3 font-bold text-sky-700">${d2} / 9</td>
+          <td class="py-2.5 px-3">${proj ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">✅ Terunggah</span>' : '<span class="text-slate-400 text-xs">Belum</span>'}</td>
+          <td class="py-2.5 px-3 font-display font-bold text-slate-800">${r.score}</td>
+          <td class="py-2.5 px-3 font-display font-bold text-base ${tuntas ? 'text-emerald-600' : 'text-amber-600'}">${grade100}</td>
+          <td class="py-2.5 px-3">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${tuntas ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+              ${tuntas ? 'TUNTAS KKTP' : 'PERLU BIMBINGAN'}
+            </span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Render Tab 2: Karya Video Murid dari IndexedDB
+      const videos = await getAllVideosFromDB();
+      const vidGrid = document.getElementById('teacherVideosGrid');
+      vidGrid.innerHTML = '';
+
+      if (videos.length === 0) {
+        vidGrid.innerHTML = `
+          <div class="col-span-full text-center py-10 text-slate-500">
+            <div class="text-4xl mb-2">🎬</div>
+            <p class="font-bold text-sm">Belum ada video komitmen yang diunggah murid pada sesi ini.</p>
+            <p class="text-xs mt-1">Video komitmen yang diunggah murid melalui Pintu PROYEK akan otomatis muncul di sini.</p>
+          </div>
+        `;
+      } else {
+        videos.forEach(v => {
+          const url = URL.createObjectURL(v.blob);
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-col gap-2';
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-extrabold text-sm text-slate-900">${v.studentName}</div>
+                <div class="text-[11px] font-bold text-slate-500">Kelas ${v.className} • ${v.uploadedAt}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                ${v.compressedMB} MB (Hemat)
+              </span>
+            </div>
+            <video src="${url}" controls playsinline class="w-full max-h-44 rounded-xl bg-black"></video>
+            <a href="${url}" download="Komitmen_${v.className}_${v.studentName.replace(/\s+/g, '_')}.webm"
+              class="text-center py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-extrabold text-xs border border-sky-200">
+              📥 Unduh Video Karya Murid
+            </a>
+          `;
+          vidGrid.appendChild(card);
+        });
+      }
+
+      // Render Tab 3: Jurnal Refleksi Pembelajaran Otomatis
+      renderAutomaticReflectionJournal(records, videos.length);
+
+      switchTeacherTab('nilai');
+      document.getElementById('modalTeacherDashboard').classList.remove('hidden');
+    }
+
+    function switchTeacherTab(tabName) {
+      const tabs = {
+        nilai: { btn: 'tabBtnNilai', panel: 'teacherTabNilai' },
+        karya: { btn: 'tabBtnKarya', panel: 'teacherTabKarya' },
+        jurnal: { btn: 'tabBtnJurnal', panel: 'teacherTabJurnal' }
+      };
+
+      Object.entries(tabs).forEach(([key, cfg]) => {
+        const active = key === tabName;
+        const btnEl = document.getElementById(cfg.btn);
+        const panelEl = document.getElementById(cfg.panel);
+        panelEl.classList.toggle('hidden', !active);
+        if (active) {
+          btnEl.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-amber-300 transition';
+        } else {
+          btnEl.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-white transition';
+        }
+      });
+    }
+
+    function renderAutomaticReflectionJournal(records, uploadedVideoCount) {
+      const totalStudents = records.length;
+      let tuntasCount = 0;
+      let sumGrade = 0;
+      let sumD1 = 0;
+      let sumD2 = 0;
+
+      records.forEach(r => {
+        const d1 = r.door1Done ?? 0;
+        const d2 = r.door2Done ?? 0;
+        const proj = r.projectDone ? true : false;
+        const grade100 = Math.min(100, Math.round(((d1 + d2) / 15) * 80 + (proj ? 20 : 0)));
+        if (grade100 >= 75) tuntasCount++;
+        sumGrade += grade100;
+        sumD1 += d1;
+        sumD2 += d2;
+      });
+
+      const avgGrade = totalStudents > 0 ? Math.round(sumGrade / totalStudents) : 0;
+      const pctTuntas = totalStudents > 0 ? Math.round((tuntasCount / totalStudents) * 100) : 0;
+      const avgD1 = totalStudents > 0 ? (sumD1 / totalStudents).toFixed(1) : 0;
+      const avgD2 = totalStudents > 0 ? (sumD2 / totalStudents).toFixed(1) : 0;
+      const todayFormatted = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+      const container = document.getElementById('teacherAutoJournalContainer');
+      container.innerHTML = `
+        <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-extrabold">JURNAL HARIAN OTOMATIS</span>
+            <span class="text-xs font-bold text-slate-600">${todayFormatted}</span>
+          </div>
+          <h4 class="font-display font-bold text-base sm:text-lg text-slate-900">
+            Evaluasi Sumatif Akhir Semester (SAS) — Pendidikan Pancasila (PPKn) Kelas 4
+          </h4>
+          <p class="text-xs text-slate-600 mt-1">
+            Capaian Tujuan Pembelajaran: <b>[PPKn.TP4.1]</b> Makna &amp; Penerapan Pancasila serta <b>[PPKn.TP4.2]</b> Aturan, Norma, Hak &amp; Kewajiban Anak.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+            <div class="text-[11px] font-bold text-slate-500">Partisipasi Murid</div>
+            <div class="font-display text-xl font-bold text-slate-900">${totalStudents} Murid</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
+            <div class="text-[11px] font-bold text-emerald-700">Ketuntasan KKTP (≥75)</div>
+            <div class="font-display text-xl font-bold text-emerald-700">${tuntasCount}/${totalStudents} (${pctTuntas}%)</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-center">
+            <div class="text-[11px] font-bold text-sky-700">Rata-Rata Nilai</div>
+            <div class="font-display text-xl font-bold text-sky-700">${avgGrade} / 100</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-center">
+            <div class="text-[11px] font-bold text-rose-700">Karya Video Proyek</div>
+            <div class="font-display text-xl font-bold text-rose-700">${uploadedVideoCount} Video</div>
+          </div>
+        </div>
+
+        <div class="space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-white">
+            <div class="font-extrabold text-slate-900 mb-1">1. Analisis Capaian Pemahaman Materi:</div>
+            <p>
+              Pada Pintu 1 (<b>Pancasila</b>), rata-rata penyelesaian mencapai <b>${avgD1} dari 6 layout</b>. Murid menunjukkan pemahaman kuat pada simbol sila dan penerapan gotong royong "ro-ro" serta kejujuran. Pada Pintu 2 (<b>Aturan, Hak &amp; Kewajiban</b>), rata-rata penyelesaian mencapai <b>${avgD2} dari 9 layout</b>, dengan tantangan tertinggi pada analisis keseimbangan hak-kewajiban dan dampak pelanggaran norma (Level 7–9).
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-white">
+            <div class="font-extrabold text-slate-900 mb-1">2. Refleksi Proses Belajar &amp; Keterlibatan Murid:</div>
+            <p>
+              Penggunaan mekanik puzzle goresan garis 3D interaktif meningkatkan ketelitian murid membaca deskripsi objek sebelum mengambil keputusan. Sebanyak <b>${pctTuntas}% murid</b> telah melampaui batas ketuntasan minimal (KKTP ≥ 75) dengan antusiasme tinggi.
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-white">
+            <div class="font-extrabold text-slate-900 mb-1">3. Rencana Tindak Lanjut Guru:</div>
+            <p>
+              Murid yang belum mencapai nilai 75 akan diberikan pendampingan penguatan konsep pada layout 7–9 melalui diskusi studi kasus nyata di kelas, sedangkan murid yang tuntas diberikan pengayaan apresiasi karya video komitmen.
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function downloadTeacherCSV() {
+      const records = loadLeaderboardData();
+      let csv = 'No,Nama Murid,Kelas,Pintu 1 (dari 6),Pintu 2 (dari 9),Proyek Video,Skor Game,Nilai Akhir (0-100),Status KKTP,Waktu\n';
+      records.forEach((r, i) => {
+        const d1 = r.door1Done ?? 0;
+        const d2 = r.door2Done ?? 0;
+        const proj = r.projectDone ? 'Sudah' : 'Belum';
+        const grade100 = Math.min(100, Math.round(((d1 + d2) / 15) * 80 + (r.projectDone ? 20 : 0)));
+        const status = grade100 >= 75 ? 'TUNTAS' : 'PERLU BIMBINGAN';
+        csv += `${i + 1},"${r.name}",${r.className},${d1},${d2},${proj},${r.score},${grade100},${status},"${r.completedAt}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Rekap_Nilai_SAS_PPKn_Kelas4_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function askResetLeaderboard() {
+      document.getElementById('resetConfirmBar').classList.remove('hidden');
+    }
+
+    async function confirmResetLeaderboard() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_RECORDS));
+      await clearAllVideosDB();
+      document.getElementById('resetConfirmBar').classList.add('hidden');
+      openTeacherDashboard();
+      audioEngine.playTone(520, 'sine', 0.14, 0.12);
+    }
+
+    /**
+     * SERTIFIKAT APRESIASI RESMI (TANPA NAMA GURU)
+     */
+    function openCertificateScreen() {
+      audioEngine.playFanfare();
+      showScreen('screenCertificate');
+      renderCertificateCanvas();
+    }
+
+    function closeCertificateScreen() {
+      showScreen('screenMap');
+      backToDoorsHub();
+    }
+
+    function playAgainFromStart() {
+      appState.completedLayoutIds = [];
+      appState.layoutScores = {};
+      appState.projectSubmitted = false;
+      appState.totalAttempts = 0;
+      appState.correctAttempts = 0;
+      showScreen('screenMap');
+      backToDoorsHub();
+    }
+
+    function renderCertificateCanvas() {
+      const c = document.getElementById('certificateCanvas');
+      const g = c.getContext('2d');
+      if (!g.roundRect) {
+        g.roundRect = function (x, y, w, h, r) {
+          this.beginPath();
+          this.moveTo(x + r, y);
+          this.arcTo(x + w, y, x + w, y + h, r);
+          this.arcTo(x + w, y + h, x, y + h, r);
+          this.arcTo(x, y + h, x, y, r);
+          this.arcTo(x, y, x + w, y, r);
+          this.closePath();
+          return this;
+        };
+      }
+      const W = c.width;
+      const H = c.height;
+
+      // Latar gradasi hangat
+      const bg = g.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#fffbeb');
+      bg.addColorStop(0.5, '#ffffff');
+      bg.addColorStop(1, '#fef3c7');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, W, H);
+
+      // Bingkai emas ganda
+      g.strokeStyle = '#d97706';
+      g.lineWidth = 14;
+      g.roundRect(28, 28, W - 56, H - 56, 28).stroke();
+
+      g.strokeStyle = '#f59e0b';
+      g.lineWidth = 4;
+      g.roundRect(48, 48, W - 96, H - 96, 20).stroke();
+
+      // Ornamen sudut batik Pamekasan
+      const corners = [[76, 76], [W - 76, 76], [76, H - 76], [W - 76, H - 76]];
+      corners.forEach(([cx, cy]) => {
+        g.fillStyle = '#f59e0b';
+        g.beginPath();
+        g.arc(cx, cy, 12, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // Header Sertifikat
+      g.fillStyle = '#b45309';
+      g.font = 'bold 22px "Plus Jakarta Sans", sans-serif';
+      g.textAlign = 'center';
+      g.fillText('EVALUASI SUMATIF AKHIR SEMESTER • PENDIDIKAN PANCASILA KELAS 4', W / 2, 125);
+
+      g.fillStyle = '#0f172a';
+      g.font = 'bold 54px "Fredoka", sans-serif';
+      g.fillText('SERTIFIKAT APRESIASI', W / 2, 195);
+
+      g.fillStyle = '#475569';
+      g.font = '600 22px "Plus Jakarta Sans", sans-serif';
+      g.fillText('Diberikan dengan penuh kebanggaan kepada:', W / 2, 255);
+
+      // Nama & Kelas Murid
+      const displayName = (appState.playerName || 'Pejuang Pancasila').toUpperCase();
+      g.fillStyle = '#d97706';
+      g.font = 'bold 48px "Fredoka", sans-serif';
+      g.fillText(displayName, W / 2, 325);
+
+      g.fillStyle = '#0284c7';
+      g.font = 'bold 26px "Plus Jakarta Sans", sans-serif';
+      g.fillText(`Kelas ${appState.playerClass || '4A'} • Kabupaten Pamekasan`, W / 2, 370);
+
+      // Garis pembatas emas
+      g.strokeStyle = '#fde68a';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(240, 398);
+      g.lineTo(W - 240, 398);
+      g.stroke();
+
+      // Gelar & Skor
+      const totalScore = getTotalScore();
+      const accuracy = appState.totalAttempts > 0
+        ? Math.min(100, Math.round((appState.correctAttempts / appState.totalAttempts) * 100))
+        : 100;
+      const predicate = totalScore >= 4500
+        ? 'DUTA HARMONI PANCASILA UTAMA'
+        : totalScore >= 2800
+        ? 'PELOPOR DISIPLIN & PANCASILA MUDA'
+        : 'SAHABAT HARMONI PANCASILA';
+
+      g.fillStyle = '#059669';
+      g.font = 'bold 28px "Fredoka", sans-serif';
+      g.fillText(`Predikat: ${predicate}`, W / 2, 448);
+
+      g.fillStyle = '#1e293b';
+      g.font = 'bold 24px "Plus Jakarta Sans", sans-serif';
+      g.fillText(`Total Skor: ${totalScore} Poin   •   Akurasi Pemahaman: ${accuracy}%`, W / 2, 495);
+
+      // Kalimat motivasi khusus untuk "Kamu" (Tanpa nama guru sesuai aturan)
+      g.fillStyle = '#334155';
+      g.font = '600 21px "Plus Jakarta Sans", sans-serif';
+      g.fillText('Selamat! Kamu telah menyelesaikan seluruh tantangan Pintu Pancasila,', W / 2, 560);
+      g.fillText('Aturan, Hak & Kewajiban, serta Proyek Komitmen dengan jujur dan tangguh.', W / 2, 594);
+      g.fillText('Teruslah menjadi teladan kebaikan bagi keluarga, sekolah, dan bangsa!', W / 2, 628);
+
+      // Footer Sertifikat (Tanpa nama guru)
+      const dateStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+      g.fillStyle = '#64748b';
+      g.font = 'bold 19px "Plus Jakarta Sans", sans-serif';
+      g.fillText(`Diterbitkan pada ${dateStr} • Pipa Harmoni Pancasila`, W / 2, 718);
+
+      g.fillStyle = '#94a3b8';
+      g.font = 'bold 16px "Plus Jakarta Sans", sans-serif';
+      g.fillText('studihome.id @ copyright', W / 2, 755);
+    }
+
+    function downloadCertificatePNG() {
+      const c = document.getElementById('certificateCanvas');
+      const link = document.createElement('a');
+      const safeName = (appState.playerName || 'Murid').replace(/\s+/g, '_');
+      link.download = `Sertifikat_Harmoni_Pancasila_${safeName}.png`;
+      link.href = c.toDataURL('image/png');
+      link.click();
+    }
+
+    function printCertificate() {
+      const c = document.getElementById('certificateCanvas');
+      const dataUrl = c.toDataURL('image/png');
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(`<img src="${dataUrl}" style="width:100%;max-width:1000px;display:block;margin:auto;" onload="window.print();window.close();" />`);
+        win.document.close();
+      }
+    }
+
+    /**
+     * 11. INISIALISASI SAAT HALAMAN SELESAI DIMUAT
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      const threeCanvasEl = document.getElementById('threeCanvas');
+      if (threeCanvasEl && typeof THREE !== 'undefined') {
+        threeController = new ThreeWebGLEngine(threeCanvasEl);
+      }
+      resizeAllCanvases();
+      requestAnimationFrame(() => {
+        if (threeController) {
+          threeController.setSceneMode('login');
+          threeController.updateLoginLogoPosition();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

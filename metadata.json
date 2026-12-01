@@ -1,0 +1,6 @@
+{
+  "name": "Sambung Menyambung",
+  "description": "Game edukasi interaktif 3D kelas dunia untuk Evaluasi SAS Pendidikan Pancasila (PPKn) Kelas 4 SD Kabupaten Pamekasan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
