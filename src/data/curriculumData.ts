@@ -82,6 +82,8 @@ export interface LeaderboardRecord {
   projectDone: boolean;
   accuracy: number;
   completedAt: string;
+  isDemo?: boolean;
+  lastActivity?: string;
 }
 
 const ASSET_BASE = import.meta.env.BASE_URL || './';

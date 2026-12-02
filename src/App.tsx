@@ -47,7 +47,21 @@ import {
   LeaderboardModal,
   TeacherAuthModal,
   TeacherDashboardModal,
+  StudentScoreShareModal,
 } from './components/GameModals';
+import {
+  RECORDS_STORAGE_KEY,
+  PROFILES_STORAGE_KEY,
+  loadRecordsFromStorage,
+  loadStudentProfile,
+  persistStudentSessionProgress,
+  importScoreTokensFromText,
+  upsertStudentRecord,
+  deleteStudentRecord,
+  removeDemoRecordsOnly,
+  consumeUrlScoreAndCloudParams,
+  subscribeToScoreUpdates,
+} from './utils/scoreSync';
 
 type ScreenView = 'LOGIN' | 'DOORS_HUB' | 'DOOR_PROJECT' | 'GAMEPLAY' | 'CERTIFICATE';
 
@@ -98,21 +112,6 @@ interface CenterWalker {
   angle: number;
 }
 
-const STORAGE_KEY = 'sambung_menyambung_records_v1';
-
-function loadRecordsFromStorage(): LeaderboardRecord[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_LEADERBOARD_RECORDS));
-      return [...DEFAULT_LEADERBOARD_RECORDS];
-    }
-    return JSON.parse(raw) as LeaderboardRecord[];
-  } catch {
-    return [...DEFAULT_LEADERBOARD_RECORDS];
-  }
-}
-
 export default function App() {
   // Core Navigation & Player State
   const [screen, setScreen] = useState<ScreenView>('LOGIN');
@@ -143,6 +142,8 @@ export default function App() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showTeacherAuth, setShowTeacherAuth] = useState(false);
   const [showTeacherDashboard, setShowTeacherDashboard] = useState(false);
+  const [showShareScoreModal, setShowShareScoreModal] = useState(false);
+  const [urlImportNotice, setUrlImportNotice] = useState<string | null>(null);
   const [leaderboardRecords, setLeaderboardRecords] = useState<LeaderboardRecord[]>(() =>
     loadRecordsFromStorage()
   );
@@ -228,6 +229,22 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  // Auto-import ?skor=SM4-... URL tokens and subscribe to live cross-tab score updates
+  useEffect(() => {
+    const { importedStudentName, records } = consumeUrlScoreAndCloudParams();
+    if (importedStudentName) {
+      setLeaderboardRecords(records);
+      setUrlImportNotice(
+        `Berhasil mengumpulkan data skor murid (${importedStudentName}) ke Dashboard Guru!`
+      );
+      window.setTimeout(() => setUrlImportNotice(null), 5000);
+    }
+    const unsubscribe = subscribeToScoreUpdates(() => {
+      setLeaderboardRecords(loadRecordsFromStorage());
+    });
+    return unsubscribe;
+  }, []);
+
   // Auto-close centered topic explanation pop-up after optimal reading duration (3.2s)
   useEffect(() => {
     if (!connectedTopicToast) return;
@@ -296,59 +313,56 @@ export default function App() {
     return all.find((l) => l.id === currentLayoutId) || DOORS_DATA[0].layouts[0];
   }, [currentLayoutId]);
 
-  // Persist Player Record to LocalStorage Leaderboard
+  // Persist Player Record & Individual Student Profile to LocalStorage + Optional Cloud Sync
   const savePlayerProgressRecord = useCallback(
     (
       nextCompletedIds: string[],
       nextScores: Record<string, number>,
       nextProjectDone: boolean,
       nextTotalAtt: number,
-      nextCorrectAtt: number
+      nextCorrectAtt: number,
+      overrideName?: string,
+      overrideClass?: '4A' | '4B' | '4C'
     ) => {
-      if (!playerName || !playerClass) return;
-      const records = loadRecordsFromStorage();
-      const scoreSum =
-        Object.values(nextScores).reduce((a, b) => a + b, 0) + (nextProjectDone ? 500 : 0);
-      const acc =
-        nextTotalAtt > 0 ? Math.min(100, Math.round((nextCorrectAtt / nextTotalAtt) * 100)) : 100;
-      const now = new Date();
-      const timeStr =
-        now.toLocaleDateString('id-ID') +
-        ' ' +
-        now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      const targetName = (overrideName ?? playerName).trim();
+      const targetClass = overrideClass ?? playerClass;
+      if (!targetName || !targetClass) return;
 
-      const d1Count = DOORS_DATA[0].layouts.filter((l) => nextCompletedIds.includes(l.id)).length;
-      const d2Count = DOORS_DATA[1].layouts.filter((l) => nextCompletedIds.includes(l.id)).length;
-
-      const entry: LeaderboardRecord = {
-        name: playerName,
-        className: playerClass,
-        score: scoreSum,
-        door1Done: d1Count,
-        door2Done: d2Count,
-        projectDone: nextProjectDone,
-        accuracy: acc,
-        completedAt: timeStr,
-      };
-
-      const existingIdx = records.findIndex(
-        (r) => r.name.toLowerCase() === playerName.toLowerCase() && r.className === playerClass
-      );
-      if (existingIdx >= 0) {
-        records[existingIdx] = entry;
-      } else {
-        records.push(entry);
-      }
-      records.sort((a, b) => b.score - a.score);
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-      } catch {
-        // Ignore storage quota errors
-      }
-      setLeaderboardRecords(records);
+      const updatedRecords = persistStudentSessionProgress({
+        playerName: targetName,
+        playerClass: targetClass,
+        completedLayoutIds: nextCompletedIds,
+        layoutScores: nextScores,
+        projectSubmitted: nextProjectDone,
+        totalAttempts: nextTotalAtt,
+        correctAttempts: nextCorrectAtt,
+      });
+      setLeaderboardRecords(updatedRecords);
     },
     [playerName, playerClass]
   );
+
+  // Active Student Leaderboard Record (for Setor Skor Modal)
+  const activeStudentRecord = useMemo<LeaderboardRecord>(() => {
+    const d1Count = DOORS_DATA[0].layouts.filter((l) => completedLayoutIds.includes(l.id)).length;
+    const d2Count = DOORS_DATA[1].layouts.filter((l) => completedLayoutIds.includes(l.id)).length;
+    const now = new Date();
+    const timeStr =
+      now.toLocaleDateString('id-ID') +
+      ' ' +
+      now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    return {
+      name: playerName || 'Murid',
+      className: (playerClass || '4A') as '4A' | '4B' | '4C',
+      score: totalScore,
+      door1Done: d1Count,
+      door2Done: d2Count,
+      projectDone: projectSubmitted,
+      accuracy: accuracyPercent,
+      completedAt: timeStr,
+      isDemo: false,
+    };
+  }, [playerName, playerClass, totalScore, completedLayoutIds, projectSubmitted, accuracyPercent]);
 
   /**
    * Compute Best Non-Parallel, Asymmetric Staggered Positions + Dynamic Level Motion
@@ -637,10 +651,12 @@ export default function App() {
   // Finalize Line Connection (ONLY triggered when drawing a line!)
   const finalizeStrokeConnection = useCallback(
     (nodeA: BoardNode, nodeB: BoardNode, points: Point2D[]) => {
-      setTotalAttempts((t) => t + 1);
+      const nextTotalAtt = totalAttempts + 1;
+      setTotalAttempts(nextTotalAtt);
 
       if (nodeA.pairId === nodeB.pairId) {
-        setCorrectAttempts((c) => c + 1);
+        const nextCorrectAtt = correctAttempts + 1;
+        setCorrectAttempts(nextCorrectAtt);
         nodeA.connected = true;
         nodeB.connected = true;
         boardRef.current.completedLines.push({
@@ -659,6 +675,26 @@ export default function App() {
         setConnectedCount(doneCount);
         setPopupNode(null);
 
+        // Award real-time connection score for this level and save immediately to Teacher Dashboard
+        const isAllPairsConnected = doneCount === currentLayoutObj.pairs.length;
+        const boardConnectionScore =
+          doneCount * 60 + (isAllPairsConnected ? 100 : 0);
+        const nextScores = {
+          ...layoutScores,
+          [currentLayoutObj.id]: Math.max(
+            layoutScores[currentLayoutObj.id] || 0,
+            boardConnectionScore
+          ),
+        };
+        setLayoutScores(nextScores);
+        savePlayerProgressRecord(
+          completedLayoutIds,
+          nextScores,
+          projectSubmitted,
+          nextTotalAtt,
+          nextCorrectAtt
+        );
+
         // Show memorable kid-friendly explanation pop-up for the newly connected pair
         const matchedPair = currentLayoutObj.pairs.find((p) => p.pairId === nodeA.pairId);
         if (matchedPair) {
@@ -673,7 +709,7 @@ export default function App() {
           });
         }
 
-        if (doneCount === currentLayoutObj.pairs.length) {
+        if (isAllPairsConnected) {
           window.setTimeout(() => {
             setConnectedTopicToast(null);
             soundEngine.playFanfare();
@@ -688,9 +724,26 @@ export default function App() {
         });
         boardRef.current.activeNodeId = null;
         spawnBurstParticles(nodeB.x, nodeB.y, '#F43F5E', 14);
+        savePlayerProgressRecord(
+          completedLayoutIds,
+          layoutScores,
+          projectSubmitted,
+          nextTotalAtt,
+          correctAttempts
+        );
       }
     },
-    [currentLayoutObj.pairs, spawnBurstParticles]
+    [
+      currentLayoutObj.id,
+      currentLayoutObj.pairs,
+      spawnBurstParticles,
+      totalAttempts,
+      correctAttempts,
+      layoutScores,
+      completedLayoutIds,
+      projectSubmitted,
+      savePlayerProgressRecord,
+    ]
   );
 
   // Find Closest Node on Board
@@ -1278,6 +1331,32 @@ export default function App() {
 
     setLoginError(null);
     setPlayerName(trimmed);
+
+    // Load existing progress profile for this specific student (or start fresh for a new student)
+    const savedProfile = loadStudentProfile(trimmed, playerClass);
+    const initCompleted = savedProfile ? savedProfile.completedLayoutIds : [];
+    const initScores = savedProfile ? savedProfile.layoutScores : {};
+    const initProject = savedProfile ? savedProfile.projectSubmitted : false;
+    const initTotalAtt = savedProfile ? savedProfile.totalAttempts : 0;
+    const initCorrectAtt = savedProfile ? savedProfile.correctAttempts : 0;
+
+    setCompletedLayoutIds(initCompleted);
+    setLayoutScores(initScores);
+    setProjectSubmitted(initProject);
+    setTotalAttempts(initTotalAtt);
+    setCorrectAttempts(initCorrectAtt);
+
+    // Immediately register student into the Teacher Dashboard upon entering the mission
+    savePlayerProgressRecord(
+      initCompleted,
+      initScores,
+      initProject,
+      initTotalAtt,
+      initCorrectAtt,
+      trimmed,
+      playerClass
+    );
+
     if (autoFullscreenOnStart) {
       requestFullscreenSafe();
     }
@@ -1313,13 +1392,17 @@ export default function App() {
     const nextTotal = totalAttempts + 1;
     setTotalAttempts(nextTotal);
 
-    // Automatically receives 0 points for this level if not previously scored, and advances
+    // Keep any board connection score earned from connecting pairs on this level, and mark level completed
+    const fallbackBoardScore = currentLayoutObj.pairs.length * 60 + 100;
     const nextCompleted = completedLayoutIds.includes(currentLayoutObj.id)
       ? completedLayoutIds
       : [...completedLayoutIds, currentLayoutObj.id];
     const nextScores = {
       ...layoutScores,
-      [currentLayoutObj.id]: layoutScores[currentLayoutObj.id] ?? 0,
+      [currentLayoutObj.id]: Math.max(
+        layoutScores[currentLayoutObj.id] ?? 0,
+        fallbackBoardScore
+      ),
     };
 
     setCompletedLayoutIds(nextCompleted);
@@ -1426,10 +1509,45 @@ export default function App() {
     setShowTeacherDashboard(true);
   };
 
+  const handleImportScoreText = useCallback((rawText: string): number => {
+    const res = importScoreTokensFromText(rawText);
+    setLeaderboardRecords(res.records);
+    if (res.importedCount > 0) {
+      soundEngine.playConnectSuccess();
+    }
+    return res.importedCount;
+  }, []);
+
+  const handleUpsertManualRecord = useCallback((record: LeaderboardRecord) => {
+    const updated = upsertStudentRecord(record);
+    setLeaderboardRecords(updated);
+    soundEngine.playConnectSuccess();
+  }, []);
+
+  const handleDeleteRecord = useCallback((name: string, className: '4A' | '4B' | '4C') => {
+    const updated = deleteStudentRecord(name, className);
+    setLeaderboardRecords(updated);
+    soundEngine.playTone(420, 'sine', 0.1, 0.08);
+  }, []);
+
+  const handleRemoveDemoRecords = useCallback(() => {
+    const updated = removeDemoRecordsOnly();
+    setLeaderboardRecords(updated);
+    soundEngine.playConnectSuccess();
+  }, []);
+
+  const handleRefreshTeacherRecords = useCallback(async () => {
+    const vids = await getAllVideosFromDB();
+    setStudentVideos(vids);
+    setLeaderboardRecords(loadRecordsFromStorage());
+    soundEngine.playTone(640, 'sine', 0.08, 0.08);
+  }, []);
+
   const handleResetAllTeacherData = async () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_LEADERBOARD_RECORDS));
+    localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(DEFAULT_LEADERBOARD_RECORDS));
+    localStorage.removeItem(PROFILES_STORAGE_KEY);
     await clearAllVideosDB();
-    setLeaderboardRecords([...DEFAULT_LEADERBOARD_RECORDS]);
+    setLeaderboardRecords(loadRecordsFromStorage());
     setStudentVideos([]);
     soundEngine.playTone(520, 'sine', 0.14, 0.12);
   };
@@ -1694,9 +1812,9 @@ export default function App() {
             }}
           />
 
-          {/* Top Player Status Strip + Back to Lobby Icon Button */}
+          {/* Top Player Status Strip + Back to Lobby Icon Button + Setor Skor Button */}
           <div className="flex items-center justify-between gap-2 pr-32 sm:pr-44 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
               <button
                 type="button"
                 onClick={() => {
@@ -1718,6 +1836,19 @@ export default function App() {
                 <span className="text-slate-600 mx-1.5">·</span>
                 <span className="font-mono-num font-bold text-emerald-400">{totalScore} Poin</span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTone(680, 'sine', 0.1, 0.09);
+                  setShowShareScoreModal(true);
+                }}
+                title="Setor Kode Skor ke Guru"
+                className="tactile-btn h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-400/60 text-white font-display font-bold text-[11px] sm:text-xs flex items-center gap-1.5 shrink-0 shadow-md"
+              >
+                <IconCheckCrest className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Setor Skor</span>
+              </button>
             </div>
           </div>
 
@@ -2245,9 +2376,27 @@ export default function App() {
           videos={studentVideos}
           teacherUnlockAll={teacherUnlockAll}
           onToggleTeacherUnlockAll={() => setTeacherUnlockAll((u) => !u)}
+          onImportScoreText={handleImportScoreText}
+          onUpsertManualRecord={handleUpsertManualRecord}
+          onDeleteRecord={handleDeleteRecord}
+          onRemoveDemoRecords={handleRemoveDemoRecords}
+          onRefreshRecords={handleRefreshTeacherRecords}
           onResetAllData={handleResetAllTeacherData}
           onClose={() => setShowTeacherDashboard(false)}
         />
+      )}
+
+      {showShareScoreModal && (
+        <StudentScoreShareModal
+          record={activeStudentRecord}
+          onClose={() => setShowShareScoreModal(false)}
+        />
+      )}
+
+      {urlImportNotice && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-emerald-950/95 border border-emerald-400/70 text-emerald-200 text-xs sm:text-sm font-bold shadow-2xl">
+          ✓ {urlImportNotice}
+        </div>
       )}
     </div>
   );

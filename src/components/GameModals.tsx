@@ -8,6 +8,12 @@ import {
   IconTrophyChalice,
   IconVideoReel,
 } from './BespokeIcons';
+import {
+  encodeScoreToken,
+  getCloudSyncUrl,
+  setCloudSyncUrl,
+  pullRecordsFromCloud,
+} from '../utils/scoreSync';
 
 /**
  * Full-Screen Explosive Multi-Burst Confetti Firework Canvas
@@ -504,6 +510,11 @@ interface TeacherDashboardModalProps {
   videos: StudentVideoRecord[];
   teacherUnlockAll: boolean;
   onToggleTeacherUnlockAll: () => void;
+  onImportScoreText: (rawText: string) => number;
+  onUpsertManualRecord: (record: LeaderboardRecord) => void;
+  onDeleteRecord: (name: string, className: '4A' | '4B' | '4C') => void;
+  onRemoveDemoRecords: () => void;
+  onRefreshRecords: () => void;
   onResetAllData: () => void;
   onClose: () => void;
 }
@@ -513,12 +524,38 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
   videos,
   teacherUnlockAll,
   onToggleTeacherUnlockAll,
+  onImportScoreText,
+  onUpsertManualRecord,
+  onDeleteRecord,
+  onRemoveDemoRecords,
+  onRefreshRecords,
   onResetAllData,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'nilai' | 'karya' | 'jurnal'>('nilai');
   const [confirmReset, setConfirmReset] = useState(false);
   const [videoUrls, setVideoUrls] = useState<Record<string, string>>({});
+
+  // Filtering & Score Collection State
+  const [classFilter, setClassFilter] = useState<'ALL' | '4A' | '4B' | '4C'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showCollectorPanel, setShowCollectorPanel] = useState(false);
+  const [collectorMode, setCollectorMode] = useState<'kode' | 'manual' | 'cloud'>('kode');
+  const [importText, setImportText] = useState('');
+  const [collectorNotice, setCollectorNotice] = useState<string | null>(null);
+
+  // Manual Entry State
+  const [manualName, setManualName] = useState('');
+  const [manualClass, setManualClass] = useState<'4A' | '4B' | '4C'>('4A');
+  const [manualD1, setManualD1] = useState(6);
+  const [manualD2, setManualD2] = useState(9);
+  const [manualProject, setManualProject] = useState(true);
+  const [manualScore, setManualScore] = useState(4800);
+  const [manualAccuracy, setManualAccuracy] = useState(95);
+
+  // Cloud Webhook URL State
+  const [cloudUrlInput, setCloudUrlInput] = useState(() => getCloudSyncUrl());
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
 
   useEffect(() => {
     const map: Record<string, string> = {};
@@ -531,24 +568,42 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
     };
   }, [videos]);
 
+  // Filtered records for display & class-level inspection
+  const filteredRecords = records.filter((r) => {
+    const matchClass = classFilter === 'ALL' || r.className === classFilter;
+    const matchQuery =
+      !searchQuery.trim() ||
+      r.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+      r.className.toLowerCase().includes(searchQuery.trim().toLowerCase());
+    return matchClass && matchQuery;
+  });
+
+  const hasDemoRecords = records.some((r) => r.isDemo);
+  const count4A = records.filter((r) => r.className === '4A').length;
+  const count4B = records.filter((r) => r.className === '4B').length;
+  const count4C = records.filter((r) => r.className === '4C').length;
+
   // Compute Auto-Journal & Class Metrics using Actual Final Grade
-  const totalStudents = records.length;
+  const totalStudents = filteredRecords.length;
   let tuntasCount = 0;
   let sumGrade = 0;
+  let sumScore = 0;
   let sumD1 = 0;
   let sumD2 = 0;
 
-  records.forEach((r) => {
+  filteredRecords.forEach((r) => {
     const d1 = r.door1Done ?? 0;
     const d2 = r.door2Done ?? 0;
     const grade100 = computeActualFinalGrade(r);
     if (grade100 >= 75) tuntasCount++;
     sumGrade += grade100;
+    sumScore += r.score ?? 0;
     sumD1 += d1;
     sumD2 += d2;
   });
 
   const avgGrade = totalStudents > 0 ? Math.round(sumGrade / totalStudents) : 0;
+  const avgScore = totalStudents > 0 ? Math.round(sumScore / totalStudents) : 0;
   const pctTuntas = totalStudents > 0 ? Math.round((tuntasCount / totalStudents) * 100) : 0;
   const avgD1 = totalStudents > 0 ? (sumD1 / totalStudents).toFixed(1) : '0';
   const avgD2 = totalStudents > 0 ? (sumD2 / totalStudents).toFixed(1) : '0';
@@ -559,12 +614,99 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
     year: 'numeric',
   });
 
+  const handleImportCodesSubmit = () => {
+    if (!importText.trim()) {
+      setCollectorNotice('Tempelkan kode skor murid (SM4-...) atau data JSON terlebih dahulu.');
+      return;
+    }
+    const count = onImportScoreText(importText);
+    if (count > 0) {
+      setCollectorNotice(`Berhasil mengumpulkan & menggabungkan ${count} data skor murid!`);
+      setImportText('');
+    } else {
+      setCollectorNotice('Format kode skor tidak ditemukan. Pastikan kode diawali SM4-...');
+    }
+  };
+
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const count = onImportScoreText(text);
+      setCollectorNotice(
+        count > 0
+          ? `Berhasil mengimpor ${count} data skor murid dari file!`
+          : 'File tidak berisi data skor yang valid.'
+      );
+    } catch {
+      setCollectorNotice('Gagal membaca file skor.');
+    }
+    e.target.value = '';
+  };
+
+  const handleExportJsonBackup = () => {
+    const json = JSON.stringify(records, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Data_Skor_Sambung_Menyambung_Kelas4_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleManualSave = () => {
+    const clean = manualName.trim();
+    if (!clean) {
+      setCollectorNotice('Isi Nama Lengkap Murid terlebih dahulu.');
+      return;
+    }
+    const nowStr =
+      new Date().toLocaleDateString('id-ID') +
+      ' ' +
+      new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    onUpsertManualRecord({
+      name: clean,
+      className: manualClass,
+      door1Done: Math.min(6, Math.max(0, Number(manualD1) || 0)),
+      door2Done: Math.min(9, Math.max(0, Number(manualD2) || 0)),
+      projectDone: manualProject,
+      score: Math.max(0, Number(manualScore) || 0),
+      accuracy: Math.min(100, Math.max(0, Number(manualAccuracy) || 100)),
+      completedAt: nowStr,
+      isDemo: false,
+      lastActivity: 'Input/Update Guru',
+    });
+    setManualName('');
+    setCollectorNotice(`Skor murid "${clean}" (${manualClass}) berhasil disimpan ke daftar nilai!`);
+  };
+
+  const handleSaveAndSyncCloud = async () => {
+    setCloudSyncUrl(cloudUrlInput);
+    if (!cloudUrlInput.trim()) {
+      setCollectorNotice('URL Cloud Sync dikosongkan. Mode penyimpanan lokal & Kode Skor aktif.');
+      return;
+    }
+    setIsSyncingCloud(true);
+    const res = await pullRecordsFromCloud();
+    setIsSyncingCloud(false);
+    onRefreshRecords();
+    setCollectorNotice(
+      res.syncedCount > 0
+        ? `Cloud Sync aktif! Berhasil menarik ${res.syncedCount} data skor murid dari Cloud.`
+        : 'URL Cloud Sync tersimpan. Setiap murid yang menyelesaikan misi akan otomatis mengirim skor ke URL ini.'
+    );
+  };
+
   /**
    * Generate a neatly formatted Excel Spreadsheet (.xls) with styled tables,
    * actual final grades (0-100), accuracy, KKTP status, and Reflection Summary.
    */
   const handleDownloadSpreadsheet = () => {
-    const rowsHtml = records
+    const rowsHtml = filteredRecords
       .map((r, i) => {
         const d1 = r.door1Done ?? 0;
         const d2 = r.door2Done ?? 0;
@@ -619,7 +761,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
           </tr>
           <tr>
             <td colspan="11" style="background:#1E293B;color:#F8FAFC;font-size:10pt;padding:8px;text-align:center;">
-              By. Andika Faris, M.Pd., Gr. · Kabupaten Pamekasan · Tanggal Unduh: ${todayFormatted} · KKTP Minimal: 75
+              By. Andika Faris, M.Pd., Gr. · Kabupaten Pamekasan · Tanggal Unduh: ${todayFormatted} · Filter Kelas: ${classFilter === 'ALL' ? 'Semua Kelas (4A, 4B, 4C)' : classFilter} · KKTP Minimal: 75
             </td>
           </tr>
           <tr><td colspan="11" style="height:10px;"></td></tr>
@@ -639,11 +781,12 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
           ${rowsHtml}
           <tr><td colspan="11" style="height:12px;"></td></tr>
           <tr style="background:#F1F5F9;font-weight:bold;">
-            <td colspan="3" style="border:1px solid #CBD5E1;padding:8px;">RINGKASAN CAPAIAN KELAS</td>
+            <td colspan="2" style="border:1px solid #CBD5E1;padding:8px;">RINGKASAN CAPAIAN KELAS</td>
             <td colspan="2" style="border:1px solid #CBD5E1;padding:8px;text-align:center;">Total Murid: ${totalStudents}</td>
+            <td colspan="2" style="border:1px solid #CBD5E1;padding:8px;text-align:center;">Rata-Rata Skor: ${avgScore} Poin</td>
             <td colspan="2" style="border:1px solid #CBD5E1;padding:8px;text-align:center;">Rata-Rata Nilai Aktual: ${avgGrade} / 100</td>
             <td colspan="2" style="border:1px solid #CBD5E1;padding:8px;text-align:center;">Tuntas KKTP: ${tuntasCount} Murid (${pctTuntas}%)</td>
-            <td colspan="2" style="border:1px solid #CBD5E1;padding:8px;text-align:center;">Video Terkumpul: ${videos.length}</td>
+            <td colspan="1" style="border:1px solid #CBD5E1;padding:8px;text-align:center;">Video: ${videos.length}</td>
           </tr>
         </table>
       </body>
@@ -676,18 +819,18 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-2.5 sm:p-4">
       <div
         id="printableSection"
-        className="hud-surface w-full max-w-5xl rounded-2xl p-4 sm:p-6 max-h-[92vh] flex flex-col"
+        className="hud-surface w-full max-w-6xl rounded-2xl p-3.5 sm:p-6 max-h-[94vh] flex flex-col"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
           <div>
             <h3 className="font-display text-lg sm:text-2xl font-bold text-slate-50">
-              Dashboard Guru: Nilai Aktual, Karya & Jurnal Refleksi
+              Dashboard Admin & Guru: Pengumpul Skor, Karya & Jurnal Refleksi
             </h3>
             <p className="text-xs text-slate-400">
-              By. Andika Faris @ Copyright · Pendidikan Pancasila Kelas 4 · KKTP ≥ 75
+              By. Andika Faris @ Copyright · Pendidikan Pancasila Kelas 4 · KKTP ≥ 75 · Sinkronisasi Real-Time & Lintas Perangkat
             </p>
           </div>
           <button
@@ -699,8 +842,8 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
           </button>
         </div>
 
-        {/* Segmented Control Tabs & Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 my-3">
+        {/* Segmented Control Tabs & Global Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2 my-2.5">
           <div className="flex items-center gap-1 p-1 bg-slate-900 rounded-xl border border-slate-800">
             <button
               type="button"
@@ -711,7 +854,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Nilai Hasil Murid
+              Nilai Hasil Murid ({records.length})
             </button>
             <button
               type="button"
@@ -737,7 +880,21 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCollectorNotice(null);
+                setShowCollectorPanel((prev) => !prev);
+              }}
+              className={`tactile-btn px-3 py-2 rounded-xl text-xs font-bold border whitespace-nowrap shrink-0 ${
+                showCollectorPanel
+                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  : 'bg-amber-500/20 border-amber-400/60 text-amber-300 hover:bg-amber-500/30'
+              }`}
+            >
+              + Kumpulkan / Impor Skor
+            </button>
             <button
               type="button"
               onClick={onToggleTeacherUnlockAll}
@@ -752,21 +909,28 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
             <button
               type="button"
               onClick={handleDownloadSpreadsheet}
-              className="tactile-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0"
+              className="tactile-btn px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0"
             >
               Unduh Spreadsheet (.xls)
             </button>
             <button
               type="button"
+              onClick={handleExportJsonBackup}
+              className="tactile-btn px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold whitespace-nowrap shrink-0"
+            >
+              Backup (.json)
+            </button>
+            <button
+              type="button"
               onClick={() => window.print()}
-              className="tactile-btn px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold whitespace-nowrap shrink-0"
+              className="tactile-btn px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold whitespace-nowrap shrink-0"
             >
               Cetak
             </button>
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="tactile-btn px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold whitespace-nowrap shrink-0"
+              className="tactile-btn px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold whitespace-nowrap shrink-0"
             >
               Reset
             </button>
@@ -774,11 +938,23 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
         </div>
 
         {confirmReset && (
-          <div className="mb-3 p-3 rounded-xl bg-rose-950/80 border border-rose-500/60 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-2.5 p-3 rounded-xl bg-rose-950/80 border border-rose-500/60 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-rose-200">
-              Yakin ingin menghapus seluruh data nilai, karya video, dan mengembalikan data awal?
+              Pilih mode reset data skor dan karya murid:
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {hasDemoRecords && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRemoveDemoRecords();
+                    setConfirmReset(false);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold"
+                >
+                  Hapus Data Contoh Saja
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -787,7 +963,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
                 }}
                 className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
               >
-                Ya, Reset Semua
+                Reset Semua ke Awal
               </button>
               <button
                 type="button"
@@ -800,71 +976,400 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
           </div>
         )}
 
+        {/* COLLAPSIBLE MULTI-DEVICE SCORE COLLECTOR PANEL */}
+        {showCollectorPanel && (
+          <div className="mb-3 p-3.5 rounded-xl bg-slate-900/95 border border-amber-400/50 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCollectorMode('kode')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                    collectorMode === 'kode'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  1. Tempel Kode Skor / File Murid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCollectorMode('manual')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                    collectorMode === 'manual'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  2. Input / Edit Nilai Manual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCollectorMode('cloud')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                    collectorMode === 'cloud'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  3. Sinkronisasi Cloud / Google Sheet
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCollectorPanel(false)}
+                className="text-xs font-bold text-slate-400 hover:text-white"
+              >
+                Tutup Panel ✕
+              </button>
+            </div>
+
+            {collectorMode === 'kode' && (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-300">
+                  Jika murid bermain di HP/perangkat masing-masing melalui GitHub Pages, murid cukup menekan tombol <strong>Setor Skor</strong> lalu mengirim <strong>Kode Skor (SM4-...)</strong> ke WhatsApp/Grup Kelas. Tempelkan satu atau banyak pesan Kode Skor sekaligus di bawah ini:
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <textarea
+                    rows={2}
+                    value={importText}
+                    onChange={(e) => setImportText(e.target.value)}
+                    placeholder="Tempel satu atau banyak Kode Skor murid (contoh: SM4-eyJuIjoi...) atau isi file JSON di sini..."
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-100 font-mono-num focus:border-amber-400 focus:outline-none"
+                  />
+                  <div className="flex sm:flex-col gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleImportCodesSubmit}
+                      className="tactile-btn px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-extrabold text-xs"
+                    >
+                      Gabungkan Skor
+                    </button>
+                    <label className="tactile-btn px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-xs text-center cursor-pointer">
+                      Impor File (.json)
+                      <input
+                        type="file"
+                        accept=".json,application/json,text/plain"
+                        onChange={handleImportJsonFile}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {collectorMode === 'manual' && (
+              <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 items-end">
+                <div className="col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-300 mb-0.5">
+                    Nama Murid
+                  </label>
+                  <input
+                    type="text"
+                    value={manualName}
+                    onChange={(e) => setManualName(e.target.value)}
+                    placeholder="Nama lengkap murid..."
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-0.5">
+                    Kelas
+                  </label>
+                  <select
+                    value={manualClass}
+                    onChange={(e) => setManualClass(e.target.value as '4A' | '4B' | '4C')}
+                    className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100"
+                  >
+                    <option value="4A">4A</option>
+                    <option value="4B">4B</option>
+                    <option value="4C">4C</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-0.5">
+                    Pintu 1 (0-6)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={6}
+                    value={manualD1}
+                    onChange={(e) => setManualD1(Number(e.target.value))}
+                    className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 font-mono-num"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-0.5">
+                    Pintu 2 (0-9)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={9}
+                    value={manualD2}
+                    onChange={(e) => setManualD2(Number(e.target.value))}
+                    className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 font-mono-num"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-0.5">
+                    Skor Poin
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={50}
+                    value={manualScore}
+                    onChange={(e) => setManualScore(Number(e.target.value))}
+                    className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 font-mono-num"
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1 flex flex-col gap-1">
+                  <label className="flex items-center gap-1 text-[10px] text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={manualProject}
+                      onChange={(e) => setManualProject(e.target.checked)}
+                    />
+                    <span>Proyek Video</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleManualSave}
+                    className="tactile-btn w-full py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-extrabold text-xs"
+                  >
+                    Simpan
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {collectorMode === 'cloud' && (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-300">
+                  Opsional: Masukkan URL Web App Google Apps Script / Webhook JSON agar semua perangkat murid di GitHub Pages otomatis menyetor skor ke Cloud Guru.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    value={cloudUrlInput}
+                    onChange={(e) => setCloudUrlInput(e.target.value)}
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-100 font-mono-num"
+                  />
+                  <button
+                    type="button"
+                    disabled={isSyncingCloud}
+                    onClick={handleSaveAndSyncCloud}
+                    className="tactile-btn px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-extrabold text-xs shrink-0"
+                  >
+                    {isSyncingCloud ? 'Menarik Data...' : 'Simpan & Tarik Skor Cloud'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {collectorNotice && (
+              <div className="px-3 py-1.5 rounded-lg bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 text-xs font-semibold">
+                {collectorNotice}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* TAB 1: NILAI AKTUAL */}
         {activeTab === 'nilai' && (
-          <div className="overflow-auto custom-scroll flex-1 border border-slate-800 rounded-xl bg-slate-900/75">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead className="bg-slate-900 sticky top-0 border-b border-slate-800">
-                <tr className="text-slate-400 font-semibold text-xs">
-                  <th className="py-2.5 px-3">No</th>
-                  <th className="py-2.5 px-3">Nama Murid</th>
-                  <th className="py-2.5 px-3">Kelas</th>
-                  <th className="py-2.5 px-3">Pintu 1 (6)</th>
-                  <th className="py-2.5 px-3">Pintu 2 (9)</th>
-                  <th className="py-2.5 px-3">Proyek Video</th>
-                  <th className="py-2.5 px-3 text-right">Akurasi</th>
-                  <th className="py-2.5 px-3 text-right">Nilai Akhir Aktual</th>
-                  <th className="py-2.5 px-3">Status KKTP</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70 text-slate-200">
-                {records.map((r, idx) => {
-                  const d1 = r.door1Done ?? 0;
-                  const d2 = r.door2Done ?? 0;
-                  const proj = Boolean(r.projectDone);
-                  const grade100 = computeActualFinalGrade(r);
-                  const tuntas = grade100 >= 75;
+          <div className="flex-1 flex flex-col min-h-0 space-y-2.5">
+            {/* Live Score Collection Summary Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0">
+              <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] text-slate-400">Data Murid Terkumpul</div>
+                  <div className="font-display font-mono-num text-base sm:text-lg font-extrabold text-slate-100">
+                    {totalStudents} Murid
+                  </div>
+                </div>
+                <div className="text-[10px] font-mono-num text-slate-400 text-right leading-tight">
+                  <div>4A: {count4A}</div>
+                  <div>4B: {count4B} · 4C: {count4C}</div>
+                </div>
+              </div>
 
-                  return (
-                    <tr key={`${r.name}_${idx}`}>
-                      <td className="py-2.5 px-3 font-mono-num text-slate-400">{idx + 1}</td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-100">{r.name}</td>
-                      <td className="py-2.5 px-3">{r.className}</td>
-                      <td className="py-2.5 px-3 font-mono-num text-amber-400">{d1} / 6</td>
-                      <td className="py-2.5 px-3 font-mono-num text-sky-400">{d2} / 9</td>
-                      <td className="py-2.5 px-3">
-                        {proj ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold text-xs">
-                            <IconCheckCrest className="w-3.5 h-3.5" /> Terunggah
-                          </span>
-                        ) : (
-                          <span className="text-slate-500 text-xs">Belum</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono-num text-slate-300">
-                        {r.accuracy}%
-                      </td>
-                      <td
-                        className={`py-2.5 px-3 text-right font-mono-num font-bold text-base ${
-                          tuntas ? 'text-emerald-400' : 'text-amber-400'
-                        }`}
-                      >
-                        {grade100}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`text-xs font-bold ${
-                            tuntas ? 'text-emerald-400' : 'text-amber-400'
-                          }`}
-                        >
-                          {tuntas ? 'TUNTAS KKTP' : 'PERLU BIMBINGAN'}
-                        </span>
-                      </td>
+              <div className="p-2.5 rounded-xl bg-slate-900/90 border border-amber-500/30">
+                <div className="text-[11px] text-amber-400">Rata-Rata Skor Poin</div>
+                <div className="font-display font-mono-num text-base sm:text-lg font-extrabold text-amber-300">
+                  {avgScore} Poin
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-900/90 border border-sky-500/30">
+                <div className="text-[11px] text-sky-400">Rata-Rata Nilai Aktual</div>
+                <div className="font-display font-mono-num text-base sm:text-lg font-extrabold text-sky-300">
+                  {avgGrade} / 100
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-900/90 border border-emerald-500/30">
+                <div className="text-[11px] text-emerald-400">Ketuntasan KKTP (≥75)</div>
+                <div className="font-display font-mono-num text-base sm:text-lg font-extrabold text-emerald-300">
+                  {tuntasCount}/{totalStudents} ({pctTuntas}%)
+                </div>
+              </div>
+            </div>
+
+            {/* Filter by Class, Search & Clean Demo Data Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                {(['ALL', '4A', '4B', '4C'] as const).map((cls) => (
+                  <button
+                    key={cls}
+                    type="button"
+                    onClick={() => setClassFilter(cls)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                      classFilter === cls
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {cls === 'ALL' ? 'Semua Kelas' : `Kelas ${cls}`}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nama murid..."
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:border-amber-400 focus:outline-none w-40 sm:w-52"
+                />
+                {hasDemoRecords && (
+                  <button
+                    type="button"
+                    onClick={onRemoveDemoRecords}
+                    title="Hapus 4 nama data contoh awal agar hanya menampilkan murid asli"
+                    className="tactile-btn px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 text-xs font-bold whitespace-nowrap"
+                  >
+                    Bersihkan Data Contoh
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onRefreshRecords}
+                  className="tactile-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold whitespace-nowrap"
+                >
+                  Segarkan
+                </button>
+              </div>
+            </div>
+
+            {/* Student Score Table */}
+            <div className="overflow-auto custom-scroll flex-1 border border-slate-800 rounded-xl bg-slate-900/75">
+              {filteredRecords.length === 0 ? (
+                <div className="text-center py-10 text-slate-400 px-4">
+                  <p className="font-bold text-sm text-slate-200 mb-1">
+                    Belum ada data skor murid untuk filter ini.
+                  </p>
+                  <p className="text-xs">
+                    Skor murid akan otomatis terkumpul saat murid bermain, atau klik <strong>+ Kumpulkan / Impor Skor</strong> untuk menggabungkan kode skor dari perangkat murid lain.
+                  </p>
+                </div>
+              ) : (
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead className="bg-slate-900 sticky top-0 border-b border-slate-800">
+                    <tr className="text-slate-400 font-semibold text-xs">
+                      <th className="py-2.5 px-2.5">No</th>
+                      <th className="py-2.5 px-2.5">Nama Murid</th>
+                      <th className="py-2.5 px-2">Kelas</th>
+                      <th className="py-2.5 px-2">Pintu 1 (6)</th>
+                      <th className="py-2.5 px-2">Pintu 2 (9)</th>
+                      <th className="py-2.5 px-2">Proyek Video</th>
+                      <th className="py-2.5 px-2.5 text-right">Skor Poin</th>
+                      <th className="py-2.5 px-2 text-right">Akurasi</th>
+                      <th className="py-2.5 px-2.5 text-right">Nilai Akhir</th>
+                      <th className="py-2.5 px-2.5">Status KKTP</th>
+                      <th className="py-2.5 px-2">Waktu</th>
+                      <th className="py-2.5 px-2 text-center">Aksi</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70 text-slate-200">
+                    {filteredRecords.map((r, idx) => {
+                      const d1 = r.door1Done ?? 0;
+                      const d2 = r.door2Done ?? 0;
+                      const proj = Boolean(r.projectDone);
+                      const grade100 = computeActualFinalGrade(r);
+                      const tuntas = grade100 >= 75;
+
+                      return (
+                        <tr key={`${r.name}_${r.className}_${idx}`} className="hover:bg-slate-800/40">
+                          <td className="py-2 px-2.5 font-mono-num text-slate-400">{idx + 1}</td>
+                          <td className="py-2 px-2.5 font-semibold text-slate-100">
+                            <div className="flex items-center gap-1.5">
+                              <span>{r.name}</span>
+                              {r.isDemo && (
+                                <span className="text-[10px] font-normal text-slate-400">
+                                  (Contoh)
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 px-2 font-semibold text-amber-300">{r.className}</td>
+                          <td className="py-2 px-2 font-mono-num text-amber-400">{d1} / 6</td>
+                          <td className="py-2 px-2 font-mono-num text-sky-400">{d2} / 9</td>
+                          <td className="py-2 px-2">
+                            {proj ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold text-xs">
+                                <IconCheckCrest className="w-3.5 h-3.5" /> Terunggah
+                              </span>
+                            ) : (
+                              <span className="text-slate-500 text-xs">Belum</span>
+                            )}
+                          </td>
+                          <td className="py-2 px-2.5 text-right font-mono-num font-bold text-emerald-400">
+                            {r.score}
+                          </td>
+                          <td className="py-2 px-2 text-right font-mono-num text-slate-300">
+                            {r.accuracy}%
+                          </td>
+                          <td
+                            className={`py-2 px-2.5 text-right font-mono-num font-bold text-base ${
+                              tuntas ? 'text-emerald-400' : 'text-amber-400'
+                            }`}
+                          >
+                            {grade100}
+                          </td>
+                          <td className="py-2 px-2.5">
+                            <span
+                              className={`text-xs font-bold ${
+                                tuntas ? 'text-emerald-400' : 'text-amber-400'
+                              }`}
+                            >
+                              {tuntas ? 'TUNTAS KKTP' : 'PERLU BIMBINGAN'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2 font-mono-num text-[11px] text-slate-400 whitespace-nowrap">
+                            {r.completedAt}
+                          </td>
+                          <td className="py-2 px-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() => onDeleteRecord(r.name, r.className)}
+                              title={`Hapus data ${r.name}`}
+                              className="px-2 py-1 rounded bg-rose-950/70 hover:bg-rose-600 text-rose-300 hover:text-white text-[11px] font-bold transition-colors"
+                            >
+                              Hapus
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </div>
         )}
 
@@ -1002,3 +1507,112 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
     </div>
   );
 };
+
+/**
+ * Student Score Submission Modal ("Setor Skor ke Guru")
+ * Allows students playing on separate phones/devices via GitHub Pages
+ * to copy their encoded score token (SM4-...) or share link to the teacher.
+ */
+export const StudentScoreShareModal: React.FC<{
+  record: LeaderboardRecord;
+  onClose: () => void;
+}> = ({ record, onClose }) => {
+  const [copiedType, setCopiedType] = useState<'kode' | 'link' | null>(null);
+  const scoreToken = encodeScoreToken(record);
+  const actualGrade = computeActualFinalGrade(record);
+  const shareUrl = `${window.location.origin}${window.location.pathname}?skor=${encodeURIComponent(
+    scoreToken
+  )}`;
+
+  const handleCopyText = async (text: string, type: 'kode' | 'link') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedType(type);
+      window.setTimeout(() => setCopiedType(null), 2500);
+    } catch {
+      // Fallback copy
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      setCopiedType(type);
+      window.setTimeout(() => setCopiedType(null), 2500);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/88 flex items-center justify-center p-4">
+      <div className="hud-surface w-full max-w-md rounded-2xl p-5 sm:p-6 text-center space-y-3.5">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <span className="font-display font-extrabold text-sm sm:text-base text-amber-300">
+            Setor Skor Hasil Misi ke Guru
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="tactile-btn w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="p-3.5 rounded-xl bg-slate-900/90 border border-emerald-500/40 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <div className="text-[10px] text-slate-400">Murid & Kelas</div>
+            <div className="font-bold text-xs sm:text-sm text-slate-100 truncate">
+              {record.name} ({record.className})
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] text-slate-400">Skor Poin</div>
+            <div className="font-mono-num font-extrabold text-sm sm:text-base text-emerald-400">
+              {record.score}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] text-slate-400">Nilai Aktual</div>
+            <div className="font-mono-num font-extrabold text-sm sm:text-base text-sky-400">
+              {actualGrade} / 100
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-300 leading-relaxed">
+          Skor kamu <strong>sudah otomatis tersimpan</strong> di perangkat ini. Jika Bapak/Ibu Guru membuka Dashboard di perangkat berbeda, salin <strong>Kode Skor</strong> di bawah lalu kirimkan ke Guru:
+        </p>
+
+        <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-left">
+          <div className="text-[10px] font-bold text-amber-400 mb-1">Kode Setor Skor Murid:</div>
+          <div className="font-mono-num text-[11px] text-slate-200 break-all select-all bg-slate-900 p-2 rounded-lg border border-slate-800">
+            {scoreToken}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              handleCopyText(
+                `Setor Skor Sambung Menyambung - ${record.name} (Kelas ${record.className}) - Skor: ${record.score} Poin (Nilai: ${actualGrade}/100)\nKode: ${scoreToken}`,
+                'kode'
+              )
+            }
+            className="tactile-btn py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-extrabold text-xs"
+          >
+            {copiedType === 'kode' ? '✓ Kode Tersalin!' : 'Salin Kode Skor'}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleCopyText(shareUrl, 'link')}
+            className="tactile-btn py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-xs"
+          >
+            {copiedType === 'link' ? '✓ Link Tersalin!' : 'Salin Link Skor'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
